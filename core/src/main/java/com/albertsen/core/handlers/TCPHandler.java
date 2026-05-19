@@ -12,6 +12,7 @@ import static com.albertsen.core.utilFunctions.TCP.startServer;
 import com.albertsen.core.authentication.Authenticate;
 import com.albertsen.core.dataObjs.Connection;
 import com.albertsen.core.dataObjs.Peer;
+import com.albertsen.core.utilFunctions.Logging;
 
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -150,17 +151,13 @@ public class TCPHandler {
             byte[] peerKey =
                     receiveBytes(socket);
 
-            System.out.println(
-                    Arrays.toString(peerKey)
-            );
-
+            authenticate.recivedKeysFingerprint(peerKey);
 
             if (!authenticate.checkFingerprint(peerKey)) {
 
                 System.out.println("Fingerprint check failed");
 
                 closeClient(socket);
-
                 return;
             }
 
@@ -184,9 +181,9 @@ public class TCPHandler {
 
             System.out.println("Authenticated client: "
                     + findIP(socket));
-
         } catch (Exception e) {
 
+            Logging.log("failed in authenticationProtocolFromServerFirst", Logging.LogLevel.error);
             e.printStackTrace();
 
             closeClient(socket);
@@ -210,10 +207,8 @@ public class TCPHandler {
 
             sendBytes(socket, generatedKey);
 
-            System.out.println(
-                    Arrays.toString(peerKey)
-            );
 
+            authenticate.recivedKeysFingerprint(peerKey);
 
             if (!authenticate.checkFingerprint(peerKey)) {
 

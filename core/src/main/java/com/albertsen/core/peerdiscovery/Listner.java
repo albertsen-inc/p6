@@ -82,7 +82,7 @@ public class Listner {
         String id = parts[2];
         long timestamp;
         String nonce = parts[4];
-        String ip = packet.getAddress().toString();
+        String ip = packet.getAddress().getHostAddress();
 
         if (!"DISCOVER".equals(type)) return;
 

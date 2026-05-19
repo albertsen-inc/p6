@@ -205,7 +205,10 @@ public class MainActivity extends AppCompatActivity {
         connectScreenView
                 .setOnDeviceConnectListener(peer -> {
 
+                    ourMain.joinConnection(peer);
+
                     runOnUiThread(() -> {
+
 
                         PopupConnectionUI
                                 .showConnectionPopup(
