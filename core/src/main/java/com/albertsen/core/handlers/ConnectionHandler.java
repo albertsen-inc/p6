@@ -2,6 +2,7 @@ package com.albertsen.core.handlers;
 
 import com.albertsen.core.dataObjs.Peer;
 
+import com.albertsen.core.utilFunctions.ConnectionStateHandler;
 import com.albertsen.core.utilFunctions.Logging;
 import com.albertsen.core.utilFunctions.State.*;
 
@@ -28,6 +29,10 @@ public class ConnectionHandler {
 
     public void peerinit(String userName, PeerHandler.InitCallback callback){
         peerHandler.init(userName, callback);
+    }
+
+    public void setAuthenticationListener(ConnectionStateHandler.AuthenticationListener listener) {
+        ConnectionStateHandler.setAuthenticationListener(listener);
     }
 
     public ArrayList<Peer> getPeers(){

@@ -5,6 +5,7 @@ import com.albertsen.core.dataObjs.Peer;
 import com.albertsen.core.handlers.ConnectionHandler;
 import com.albertsen.core.handlers.FileHandler;
 import com.albertsen.core.handlers.PeerHandler;
+import com.albertsen.core.utilFunctions.ConnectionStateHandler;
 import com.albertsen.core.utilFunctions.Logging;
 
 import java.util.ArrayList;
@@ -84,6 +85,10 @@ public class OurMain {
         executor.execute(() ->
                 connectionHandler.peerinit(userName, callback)
         );
+    }
+
+    public void setAuthenticationListener(ConnectionStateHandler.AuthenticationListener listener) {
+        connectionHandler.setAuthenticationListener(listener);
     }
 
 

@@ -95,32 +95,54 @@ public class Authenticate {
     }
 
 
-    public boolean checkFingerprint(byte[] publicKeyEncoded) throws Exception {
+    public boolean checkFingerprint(byte[] peerPublicKeyEncoded) throws Exception {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
 
-        MessageDigest sha =
-                MessageDigest.getInstance("SHA-256");
+        // 1. Generate OWN fingerprint
+        byte[] ownPublicKeyEncoded = KeyPair.getPublic().getEncoded();
+        byte[] ownHash = sha.digest(ownPublicKeyEncoded);
+        String ownFingerprint = formatFingerprint(ownHash);
 
-        byte[] receivedFingerprint =
-                sha.digest(publicKeyEncoded);
+        // 2. Generate PEER fingerprint
+        byte[] peerHash = sha.digest(peerPublicKeyEncoded);
+        String peerFingerprint = formatFingerprint(peerHash);
 
-        // convert fingerprint to readable hex
+        // 3. Set BOTH fingerprints for UI
+        String displayString = "Mine: " + ownFingerprint + "\nPeer: " + peerFingerprint;
+        ConnectionStateHandler.setFingerprint(displayString);
+
+        Logging.log("Waiting for user to verify fingerprints:\n" + displayString, Logging.LogLevel.info);
+
+        ConnectionStateHandler.notifyVerificationRequired(displayString);
+
+        synchronized (ConnectionStateHandler.popupLock) {
+            ConnectionStateHandler.setPopupState(Pending);
+            while (ConnectionStateHandler.getPopupState() == Pending) {
+                try {
+                    ConnectionStateHandler.popupLock.wait();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+
+            if (ConnectionStateHandler.getPopupState() == ACCEPT) {
+                Logging.log("User accepted connection", Logging.LogLevel.info);
+                return true;
+            } else {
+                Logging.log("User denied connection", Logging.LogLevel.error);
+                return false;
+            }
+        }
+    }
+
+    private String formatFingerprint(byte[] hash) {
         StringBuilder sb = new StringBuilder();
-
-        for (byte b : receivedFingerprint) {
-            sb.append(String.format("%02X:", b));
+        for (int i = 0; i < hash.length; i++) {
+            sb.append(String.format("%02X", hash[i]));
+            if (i < hash.length - 1 && i % 2 == 1) sb.append(":");
         }
-
-        String fingerprint = sb.toString();
-
-        // remove last :
-        if (fingerprint.endsWith(":")) {
-            fingerprint = fingerprint.substring(0, fingerprint.length() - 1);
-        }
-
-        Logging.log("we end it here", Logging.LogLevel.info);
-        return false;
-        // send to frontend callback
-        //return callback.onFingerprintReceived(fingerprint);
+        return sb.toString();
     }
 
 

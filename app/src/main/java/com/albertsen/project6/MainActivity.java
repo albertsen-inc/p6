@@ -61,6 +61,26 @@ public class MainActivity extends AppCompatActivity {
         ourMain = new OurMain();
         ourMain.startConnectionServer();
 
+        ourMain.setAuthenticationListener(fingerprints -> {
+            runOnUiThread(() -> {
+                PopupConnectionUI.showConnectionPopup(
+                        this,
+                        fingerprints,
+                        new PopupConnectionUI.OnActionListener() {
+                            @Override
+                            public void onAccept() {
+                                ConnectionStateHandler.resolvePopup(State.ACCEPT);
+                            }
+
+                            @Override
+                            public void onDenied() {
+                                ConnectionStateHandler.resolvePopup(State.DENIED);
+                            }
+                        }
+                );
+            });
+        });
+
         File startFolder =
                 FileSetupHelper.createStartFolder(this);
 
@@ -156,21 +176,6 @@ public class MainActivity extends AppCompatActivity {
 
             // send logic later
         });
-
-        // test devices
-        mainScreenView.addDevice(
-                new Peer(
-                        "192.168.1.101",
-                        "Living Room TV"
-                )
-        );
-
-        mainScreenView.addDevice(
-                new Peer(
-                        "192.168.1.102",
-                        "Office Desktop"
-                )
-        );
     }
 
     private void initConnectScreen() {
@@ -194,9 +199,9 @@ public class MainActivity extends AppCompatActivity {
         );
 
 
-       /* connectScreenView.setStartServerClick(
+       connectScreenView.setStartServerClick(
                 ourMain::startConnectionServer
-        );*/
+        );
 
         connectScreenView.setOnStartListenerClick(
                 ourMain::startListningForBroadCast
@@ -208,44 +213,8 @@ public class MainActivity extends AppCompatActivity {
                     ourMain.joinConnection(peer);
 
                     runOnUiThread(() -> {
-
-
-                        PopupConnectionUI
-                                .showConnectionPopup(
-                                        this,
-
-                                        ConnectionStateHandler
-                                                .getFingerprint(),
-
-                                        new PopupConnectionUI
-                                                .OnActionListener() {
-
-                                            @Override
-                                            public void onAccept() {
-
-                                                mainScreenView
-                                                        .addDevice(peer);
-
-                                                ConnectionStateHandler
-                                                        .setPopupState(
-                                                                State.ACCEPT
-                                                        );
-
-                                                setContentView(
-                                                        mainScreenView
-                                                );
-                                            }
-
-                                            @Override
-                                            public void onDenied() {
-
-                                                ConnectionStateHandler
-                                                        .setPopupState(
-                                                                State.DENIED
-                                                        );
-                                            }
-                                        }
-                                );
+                        mainScreenView.addDevice(peer);
+                        setContentView(mainScreenView);
                     });
                 });
     }
