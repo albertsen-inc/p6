@@ -101,6 +101,54 @@ public class Encryption
 	}
 	return "";
     }
+
+    public byte[] encryptBytes(byte[] message, SecretKey key)
+    {
+	try{
+	    String algorithm = "AES/GCM/NoPadding";	    
+	    Cipher cipher = Cipher.getInstance(algorithm);
+	    cipher.init(Cipher.ENCRYPT_MODE, key, gcmParameterSpec);
+	    byte[] cipherText = cipher.doFinal(message);
+	    return cipherText;
+	} catch (NoSuchAlgorithmException e){
+	    System.out.println(e);
+	} catch (NoSuchPaddingException e){
+	    System.out.println(e);
+	} catch (IllegalBlockSizeException e){
+	    System.out.println(e);
+	}catch(InvalidKeyException e){
+	    System.out.println(e);
+	}catch(InvalidAlgorithmParameterException e){
+	    System.out.println(e);
+	}catch(BadPaddingException e){
+	    System.out.println(e);
+	}
+	return null;
+    }
+
+    public byte[] decryptBytes(byte[] message, SecretKey key)
+    {
+	try{
+	    String algorithm = "AES/GCM/NoPadding";	    
+	    Cipher cipher = Cipher.getInstance(algorithm);
+	    cipher.init(Cipher.DECRYPT_MODE, key, gcmParameterSpec);
+	    byte[] plainText = cipher.doFinal(message);
+	    return plainText;
+	} catch (NoSuchAlgorithmException e){
+	    System.out.println(e);
+	} catch (NoSuchPaddingException e){
+	    System.out.println(e);
+	} catch (IllegalBlockSizeException e){
+	    System.out.println(e);
+	}catch(InvalidKeyException e){
+	    System.out.println(e);
+	}catch(InvalidAlgorithmParameterException e){
+	    System.out.println(e);
+	}catch(BadPaddingException e){
+	    System.out.println(e);
+	}
+	return null;
+    }
     
     public  String decryptString(String message, SecretKey key)
     {

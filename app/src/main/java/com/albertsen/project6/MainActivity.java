@@ -70,15 +70,24 @@ public class MainActivity extends AppCompatActivity {
                             @Override
                             public void onAccept() {
                                 ConnectionStateHandler.resolvePopup(State.ACCEPT);
+				mainScreenView.clearDevices();
                                 for (Peer peer:ourMain.getPeers()) {
-                                    ourMain.getConnection(peer);
+                                    Connection cont = ourMain.getConnection(peer);
+				    if (cont != null)
+					mainScreenView.addDevice(peer);
                                 }
-                                mainScreenView.addDevice();
+                                
                             }
 
                             @Override
                             public void onDenied() {
                                 ConnectionStateHandler.resolvePopup(State.DENIED);
+				mainScreenView.clearDevices();
+                                for (Peer peer:ourMain.getPeers()) {
+                                    Connection cont = ourMain.getConnection(peer);
+				    if (cont != null)
+					mainScreenView.addDevice(peer);
+                                
                             }
                         }
                 );
