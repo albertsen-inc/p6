@@ -70,6 +70,10 @@ public class MainActivity extends AppCompatActivity {
                             @Override
                             public void onAccept() {
                                 ConnectionStateHandler.resolvePopup(State.ACCEPT);
+                                for (Peer peer:ourMain.getPeers()) {
+                                    ourMain.getConnection(peer);
+                                }
+                                mainScreenView.addDevice();
                             }
 
                             @Override

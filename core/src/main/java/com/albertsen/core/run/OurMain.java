@@ -1,5 +1,6 @@
 package com.albertsen.core.run;
 
+import com.albertsen.core.dataObjs.Connection;
 import com.albertsen.core.dataObjs.Folder;
 import com.albertsen.core.dataObjs.Peer;
 import com.albertsen.core.handlers.ConnectionHandler;
@@ -60,6 +61,10 @@ public class OurMain {
                 Logging.log("failed to start tcpserver", Logging.LogLevel.error);
             }
         });
+    }
+
+    public Connection getConnection(Peer peer){
+        return connectionHandler.getConnection(peer);
     }
 
     public void stopConnectionServer() {

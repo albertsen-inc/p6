@@ -1,5 +1,6 @@
 package com.albertsen.core.handlers;
 
+import com.albertsen.core.dataObjs.Connection;
 import com.albertsen.core.dataObjs.Peer;
 
 import com.albertsen.core.utilFunctions.ConnectionStateHandler;
@@ -55,6 +56,10 @@ public class ConnectionHandler {
             System.out.println("broadcast msg failed in connectionhandler function");
             throw new RuntimeException(e);
         }
+    }
+
+    public Connection getConnection(Peer peer){
+        return connectionStore.getConnection(peer);
     }
 
     public synchronized void startTcpServer() {
