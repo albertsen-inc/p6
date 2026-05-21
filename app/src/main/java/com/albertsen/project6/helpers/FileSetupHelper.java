@@ -1,22 +1,32 @@
 package com.albertsen.project6.helpers;
 
 import android.content.Context;
+import android.os.Environment;
+
+import com.albertsen.core.utilFunctions.Logging;
 
 import java.io.File;
 
 public class FileSetupHelper {
+    private static File folder;
 
-    public static File createStartFolder(Context context) {
-        File folder = new File(context.getExternalFilesDir(null), "StartFolder");
+    public static File createStartFolder() {
+        File baseDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+        if (baseDir == null) {
+            System.out.println("External storage unavailable");
+            return null;
+        }
+        folder = new File(baseDir, "StartFolder");
 
         if (!folder.exists()) {
             boolean created = folder.mkdir();
+            Logging.log("folder Created: " + created, Logging.LogLevel.info);
 
             if (!created) {
                 System.out.println("Could not create StartFolder");
             }
         }
-
+        Logging.log("folder exist: " + folder.getAbsolutePath(), Logging.LogLevel.info);
         return folder;
     }
 
@@ -29,6 +39,10 @@ public class FileSetupHelper {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    public static String getPath(){
+        return folder.getPath();
     }
 
     private static void createFileIfMissing(File folder, String fileName) throws Exception {

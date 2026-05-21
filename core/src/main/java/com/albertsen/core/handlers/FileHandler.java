@@ -10,7 +10,7 @@ public class FileHandler {
     private ArrayList<Folder> folders;
 
     public FileHandler() {
-        //folders = new ArrayList<>();
+        folders = new ArrayList<>();
 
     }
 
@@ -37,6 +37,9 @@ public class FileHandler {
         return folders;
     }
 
+    public Folder getFolder(){
+        return folders.get(0);
+    }
     public Folder getFolder(UUID id) {
         for (Folder folder : folders) {
             if(folder.getID() == id){

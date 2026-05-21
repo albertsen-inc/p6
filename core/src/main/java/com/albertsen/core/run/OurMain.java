@@ -6,9 +6,11 @@ import com.albertsen.core.dataObjs.Peer;
 import com.albertsen.core.handlers.ConnectionHandler;
 import com.albertsen.core.handlers.FileHandler;
 import com.albertsen.core.handlers.PeerHandler;
+import com.albertsen.core.handlers.SendFileHandler;
 import com.albertsen.core.utilFunctions.ConnectionStateHandler;
 import com.albertsen.core.utilFunctions.Logging;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -42,6 +44,9 @@ public class OurMain {
     public Folder getFolder(UUID id) {
         return fileHandler.getFolder(id);
     }
+    public Folder getFolder(){
+        return fileHandler.getFolder();
+    }
 
     public ArrayList<Folder> getFolders() {
         return fileHandler.getFolders();
@@ -63,7 +68,7 @@ public class OurMain {
         });
     }
 
-    public Connection getConnection(Peer peer){
+    public Connection getConnection(Peer peer) {
         return connectionHandler.getConnection(peer);
     }
 
@@ -74,7 +79,6 @@ public class OurMain {
             try {
 
                 connectionHandler.stopTcpServer();
-
 
 
             } catch (Exception e) {
@@ -107,7 +111,6 @@ public class OurMain {
                         .joinTcpServer(peer);
 
 
-
             } catch (Exception e) {
 
                 Logging.log("failed to start server", Logging.LogLevel.error);
@@ -126,7 +129,6 @@ public class OurMain {
                         .startListnerForBroadcast();
 
 
-
             } catch (Exception e) {
                 Logging.log("failed to start broadcastListner", Logging.LogLevel.error);
             }
@@ -140,7 +142,6 @@ public class OurMain {
             try {
 
                 connectionHandler.broadCastMsg();
-
 
 
             } catch (Exception e) {
@@ -159,11 +160,43 @@ public class OurMain {
                 fileHandler.addFolder(folder);
 
 
-
             } catch (Exception e) {
 
                 Logging.log("failed to add folder", Logging.LogLevel.error);
             }
         });
     }
+
+    public void sendFiles(Folder folder, Connection connection, String root) {
+        executor.execute(() -> {
+
+            SendFileHandler sendFileHandler = new SendFileHandler();
+            for (File f : folder.getFiles()) {
+                try {
+                    String path = f.getPath();
+                    path = path.replace(root,"");
+                    Logging.log("this is the path: " + path, Logging.LogLevel.info);
+                    sendFileHandler.sendFile(connection, f, path);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
+
+    }
+
+    public void recciveFile(Connection connection, String rootPath) {
+        executor.execute(() -> {
+
+            SendFileHandler sendFileHandler = new SendFileHandler();
+            Logging.log("receive file", Logging.LogLevel.info);
+            try {
+                sendFileHandler.recciveFile(connection, rootPath);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+
+        });
+    }
+
 }
