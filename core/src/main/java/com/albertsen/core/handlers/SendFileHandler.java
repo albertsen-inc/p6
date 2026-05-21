@@ -92,18 +92,24 @@ public class SendFileHandler {
                 freq[i] = ((byteArr[i * 4] & 0xFF) << 24) | ((byteArr[i * 4 + 1] & 0xFF) << 16) | ((byteArr[i * 4 + 2] & 0xFF) << 8) | (byteArr[i * 4 + 3] & 0xFF);
             }
             int tlen = din.readInt();
-            byte[] IV = new byte[tlen];
-            din.read(IV, 0, tlen);
+            System.out.println(tlen);
+            byte[] IV = new byte[128];
+            din.readFully(IV);
             int numberOfBits = din.readInt();
             int numberOfBytes = ((numberOfBits % 8) != 0) ? (numberOfBits + (8 - (numberOfBits % 8))) / 8 : numberOfBits / 8;
             byte[] encrypted = new byte[numberOfBytes];
             din.readFully(encrypted);
-            GCMParameterSpec gcm2 = new GCMParameterSpec(tlen, IV);
+            GCMParameterSpec gcm2 = new GCMParameterSpec(128, IV);
             Encryption en = new Encryption(gcm2);
             Huffman hf = new Huffman();
             byte[] decrypted = en.decryptBytes(encrypted, cont.getKey());
             byte[] decoded = hf.expand(decrypted, freq);
             String relPath = new String(relativePath);
+            File newFile = new File(Paths.get(rootPath,relPath).toUri());
+            if(!newFile.exists()){
+                newFile.createNewFile();
+                Logging.log(newFile.getPath(), Logging.LogLevel.info);
+            }
             Files.write(Paths.get(rootPath, relPath), decoded, StandardOpenOption.APPEND);
         }
     }

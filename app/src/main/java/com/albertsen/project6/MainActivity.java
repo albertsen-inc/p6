@@ -82,6 +82,7 @@ public class MainActivity extends AppCompatActivity {
         });
         Logging.log("--------------------------------------------------------", Logging.LogLevel.info);
         File startFolder = FileSetupHelper.createStartFolder();
+        File slutFolder =  FileSetupHelper.createSlutFolder();
         Logging.log("--------------------------------------------------------", Logging.LogLevel.info);
 
         FileSetupHelper.createTestFiles(startFolder);
@@ -161,7 +162,13 @@ public class MainActivity extends AppCompatActivity {
         connectScreenView.setBroadcastClick(ourMain::sendBroadcast);
 
 
-        connectScreenView.setStartServerClick(ourMain::startConnectionServer);
+        connectScreenView.setStartServerClick(()->{
+            for (Peer peer: ourMain.getPeers()){
+                if(ourMain.getConnection(peer) != null){
+                    ourMain.recciveFile(ourMain.getConnection(peer),FileSetupHelper.getSlutPath());
+                }
+            }
+        });
 
         connectScreenView.setOnStartListenerClick(ourMain::startListningForBroadCast);
 
