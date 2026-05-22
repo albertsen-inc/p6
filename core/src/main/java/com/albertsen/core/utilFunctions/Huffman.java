@@ -138,6 +138,30 @@ public class Huffman {
 	}
 	return bitSet;
     }
+
+    public static String BitSetToString(BitSet bits)
+    {
+	StringBuilder sb = new StringBuilder();
+	for (int i = 0; i < bits.size(); i++) {
+	    if (bits.get(i)) {
+	        sb.append("1");
+	    }
+	    else sb.append("0");
+	}
+	return sb.toString();
+    }
+
+    public static string BitSetToString(BitSet bits, int maxLength)
+    {
+	StringBuilder sb = new StringBuilder();
+	for (int i = 0; i < bits.size() && i < maxLength; i++) {
+	    if (bits.get(i)) {
+	        sb.append("1");
+	    }
+	    else sb.append("0");
+	}
+	return sb.toString();
+    }
     
     private static Node buildTrie(int[] freq) {
         PriorityQueue<Node> pq = new PriorityQueue<Node>();

@@ -54,17 +54,15 @@ public class SendFileHandler {
                 byte[] IV = gcm.getIV();
                 int tlen = gcm.getTLen();
                 Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
-
+		out.writeChars("SFSP:1.0");
                 out.writeShort(relativePath.length());
                 out.writeChars(relativePath);
                 out.writeLong(file.length());
-                for (int i : freq) {
-                    out.write(i);
-                }
-                out.write(tlen);
-                out.write(IV, 0, IV.length);
-                out.write(numberOfBits);
-                out.write(encrypted, 0, encrypted.length);
+                for (int i : freq) {out.writeInt(i);}
+                out.writeInt(tlen);
+		for (byte v : IV) {out.write(v);}
+                out.writeInt(numberOfBits);
+		for (byte e : encrypted) { out.write(e);}
                 Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
 
                 out.flush();
@@ -76,16 +74,24 @@ public class SendFileHandler {
     }
 
 
-    public void recciveFile(Connection cont, String rootPath) throws IOException {
+    public void receiveFile(Connection cont, String rootPath) throws IOException {
 
         Socket socket = cont.getSocket();
         DataInputStream din = new DataInputStream(socket.getInputStream());
-        int pathLenght = 1;
-        while ((pathLenght = din.readShort()) != 0) {
-            byte[] relativePath = new byte[pathLenght];
-            din.readFully(relativePath);
+        int pathLength = 1;
+
+	//SFSP:1.0
+	boolean tagFound = false;
+	StringBuilder sb = new StringBuilder();
+	while(!tagFound){
+	    sb.append(din.readChar());
+	    if (sb.toString().contains("SFSP:1.0")) tagFound = true;
+	}
+        while ((pathLength = din.readShort()) != 0) {
+            char[] relativePath = new char[pathLenght];
+	    for (int i = 0; i < pathlength; i++){relativePath[i] = din.readChar();}
             long fileSize = din.readLong();
-            byte[] byteArr = new byte[1024];
+            byte[] byteArr = new byte[256*4];
             din.readFully(byteArr);
             int[] freq = new int[byteArr.length / 4];
             for (int i = 0; i < freq.length; i++) {
@@ -93,20 +99,26 @@ public class SendFileHandler {
             }
             int tlen = din.readInt();
             System.out.println(tlen);
-            byte[] IV = new byte[128];
+            byte[] IV = new byte[tlen];
             din.readFully(IV);
             int numberOfBits = din.readInt();
             int numberOfBytes = ((numberOfBits % 8) != 0) ? (numberOfBits + (8 - (numberOfBits % 8))) / 8 : numberOfBits / 8;
             byte[] encrypted = new byte[numberOfBytes];
             din.readFully(encrypted);
-            GCMParameterSpec gcm2 = new GCMParameterSpec(128, IV);
+            GCMParameterSpec gcm2 = new GCMParameterSpec(tlen, IV);
             Encryption en = new Encryption(gcm2);
             Huffman hf = new Huffman();
             byte[] decrypted = en.decryptBytes(encrypted, cont.getKey());
-            byte[] decoded = hf.expand(decrypted, freq);
+	    BitSet bits = BitSet.valueOf(decrypted);
+	    string decryptedS = hf.BitSetToString(bits, numberOfBits);
+
+
+	    
+            byte[] decoded = hf.expand(decryptedS.getBytes(), freq);
             String relPath = new String(relativePath);
             File newFile = new File(Paths.get(rootPath,relPath).toUri());
             if(!newFile.exists()){
+		newFile.getParentFile().mkdirs();
                 newFile.createNewFile();
                 Logging.log(newFile.getPath(), Logging.LogLevel.info);
             }
