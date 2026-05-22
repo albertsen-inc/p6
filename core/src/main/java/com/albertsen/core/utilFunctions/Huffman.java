@@ -151,7 +151,7 @@ public class Huffman {
 	return sb.toString();
     }
 
-    public static string BitSetToString(BitSet bits, int maxLength)
+    public static String BitSetToString(BitSet bits, int maxLength)
     {
 	StringBuilder sb = new StringBuilder();
 	for (int i = 0; i < bits.size() && i < maxLength; i++) {

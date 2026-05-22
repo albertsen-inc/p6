@@ -20,8 +20,7 @@ public class OurMain {
 
     private final ConnectionHandler connectionHandler;
     private final FileHandler fileHandler;
-    private final ExecutorService executor =
-            Executors.newCachedThreadPool();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
 
     public OurMain() {
 
@@ -120,15 +119,9 @@ public class OurMain {
 
     public void startListningForBroadCast(
     ) {
-
         executor.execute(() -> {
-
             try {
-
-                connectionHandler
-                        .startListnerForBroadcast();
-
-
+                connectionHandler.startListnerForBroadcast();
             } catch (Exception e) {
                 Logging.log("failed to start broadcastListner", Logging.LogLevel.error);
             }
@@ -191,7 +184,7 @@ public class OurMain {
             SendFileHandler sendFileHandler = new SendFileHandler();
             Logging.log("receive file", Logging.LogLevel.info);
             try {
-                sendFileHandler.recciveFile(connection, rootPath);
+                sendFileHandler.receiveFile(connection, rootPath);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }

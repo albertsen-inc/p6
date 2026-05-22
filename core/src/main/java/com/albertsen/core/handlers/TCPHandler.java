@@ -37,30 +37,18 @@ public class TCPHandler {
     }
 
     public void startTCPServer() {
-
         try {
-
             server = startServer(PORT);
-
             if (server == null) {
-
                 System.out.println("Failed to start server");
-
                 return;
             }
-
             running = true;
-
             Thread listenerThread = new Thread(this::listener);
-
             listenerThread.start();
-
             System.out.println("TCP Server listening...");
-
         } catch (Exception e) {
-
             e.printStackTrace();
-
         }
     }
 
@@ -87,19 +75,11 @@ public class TCPHandler {
     }
 
     private void listener() {
-
         while (running) {
-
             try {
-
                 Socket client = server.accept();
-
-                new Thread(() ->
-                        authenticationProtocolFromServer(client)
-                ).start();
-
+                new Thread(() -> authenticationProtocolFromServer(client)).start();
             } catch (Exception e) {
-
                 if (running) {
                     e.printStackTrace();
                 }
@@ -143,8 +123,7 @@ public class TCPHandler {
 
             Authenticate authenticate = new Authenticate();
 
-            byte[] generatedKey =
-                    authenticate.generateKey();
+            byte[] generatedKey = authenticate.generateKey();
 
             sendBytes(socket, generatedKey);
 
@@ -161,14 +140,11 @@ public class TCPHandler {
                 return;
             }
 
-            PublicKey publicKey =
-                    authenticate.reciveKey(peerKey);
+            PublicKey publicKey = authenticate.reciveKey(peerKey);
 
-            byte[] secret =
-                    authenticate.generateSharedSecret(publicKey);
+            byte[] secret = authenticate.generateSharedSecret(publicKey);
 
-            SecretKey aesKey =
-                    authenticate.makeAESKey(secret);
+            SecretKey aesKey = authenticate.makeAESKey(secret);
 
 
             connectionStore.addConnection(
@@ -198,12 +174,10 @@ public class TCPHandler {
             Authenticate authenticate = new Authenticate();
 
 
-            byte[] generatedKey =
-                    authenticate.generateKey();
+            byte[] generatedKey = authenticate.generateKey();
 
 
-            byte[] peerKey =
-                    receiveBytes(socket);
+            byte[] peerKey = receiveBytes(socket);
 
             sendBytes(socket, generatedKey);
 
@@ -219,8 +193,7 @@ public class TCPHandler {
                 return;
             }
 
-            PublicKey publicKey =
-                    authenticate.reciveKey(peerKey);
+            PublicKey publicKey = authenticate.reciveKey(peerKey);
 
 
             byte[] secret =

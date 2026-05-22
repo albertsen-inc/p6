@@ -31,7 +31,6 @@ public class Authenticate {
 
         KeyPairGenerator Kpg = KeyPairGenerator.getInstance("EC");
 
-        // Recommended secure curve
         ECGenParameterSpec ECSpec = new ECGenParameterSpec("secp256r1");
 
         Kpg.initialize(ECSpec);
@@ -39,14 +38,11 @@ public class Authenticate {
         KeyPair = Kpg.generateKeyPair();
 
 
-        byte[] PublicKeyEncoded =
-                KeyPair.getPublic().getEncoded();
+        byte[] PublicKeyEncoded = KeyPair.getPublic().getEncoded();
 
-        MessageDigest sha =
-                MessageDigest.getInstance("SHA-256");
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
 
-        byte[] fingerprint =
-                sha.digest(PublicKeyEncoded);
+        byte[] fingerprint = sha.digest(PublicKeyEncoded);
 
         StringBuilder sb = new StringBuilder();
 
@@ -98,16 +94,13 @@ public class Authenticate {
     public boolean checkFingerprint(byte[] peerPublicKeyEncoded) throws Exception {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
 
-        // 1. Generate OWN fingerprint
         byte[] ownPublicKeyEncoded = KeyPair.getPublic().getEncoded();
         byte[] ownHash = sha.digest(ownPublicKeyEncoded);
         String ownFingerprint = formatFingerprint(ownHash);
 
-        // 2. Generate PEER fingerprint
         byte[] peerHash = sha.digest(peerPublicKeyEncoded);
         String peerFingerprint = formatFingerprint(peerHash);
 
-        // 3. Set BOTH fingerprints for UI
         String displayString = "Mine: " + ownFingerprint + "\nPeer: " + peerFingerprint;
         ConnectionStateHandler.setFingerprint(displayString);
 
@@ -154,8 +147,7 @@ public class Authenticate {
 
         KeyAgree.doPhase(publicKey, true);
 
-        byte[] SharedSecret =
-                KeyAgree.generateSecret();
+        byte[] SharedSecret = KeyAgree.generateSecret();
 
         return SharedSecret;
     }

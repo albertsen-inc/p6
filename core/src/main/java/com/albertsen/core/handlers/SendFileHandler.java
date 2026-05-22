@@ -7,7 +7,10 @@ import com.albertsen.core.utilFunctions.Logging;
 
 import javax.crypto.spec.GCMParameterSpec;
 
+import java.io.FileOutputStream;
+import java.io.FileWriter;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.Socket;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -18,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.lang.Exception;
+import java.util.BitSet;
 
 
 public class SendFileHandler {
@@ -88,8 +92,8 @@ public class SendFileHandler {
 	    if (sb.toString().contains("SFSP:1.0")) tagFound = true;
 	}
         while ((pathLength = din.readShort()) != 0) {
-            char[] relativePath = new char[pathLenght];
-	    for (int i = 0; i < pathlength; i++){relativePath[i] = din.readChar();}
+            char[] relativePath = new char[pathLength];
+	    for (int i = 0; i < pathLength; i++){relativePath[i] = din.readChar();}
             long fileSize = din.readLong();
             byte[] byteArr = new byte[256*4];
             din.readFully(byteArr);
@@ -103,14 +107,15 @@ public class SendFileHandler {
             din.readFully(IV);
             int numberOfBits = din.readInt();
             int numberOfBytes = ((numberOfBits % 8) != 0) ? (numberOfBits + (8 - (numberOfBits % 8))) / 8 : numberOfBits / 8;
+            Logging.log("bits"+ numberOfBits, Logging.LogLevel.info);
             byte[] encrypted = new byte[numberOfBytes];
             din.readFully(encrypted);
             GCMParameterSpec gcm2 = new GCMParameterSpec(tlen, IV);
             Encryption en = new Encryption(gcm2);
             Huffman hf = new Huffman();
             byte[] decrypted = en.decryptBytes(encrypted, cont.getKey());
-	    BitSet bits = BitSet.valueOf(decrypted);
-	    string decryptedS = hf.BitSetToString(bits, numberOfBits);
+	        BitSet bits = BitSet.valueOf(decrypted);
+	        String decryptedS = hf.BitSetToString(bits, numberOfBits);
 
 
 	    
@@ -118,11 +123,13 @@ public class SendFileHandler {
             String relPath = new String(relativePath);
             File newFile = new File(Paths.get(rootPath,relPath).toUri());
             if(!newFile.exists()){
-		newFile.getParentFile().mkdirs();
+		    newFile.getParentFile().mkdirs();
                 newFile.createNewFile();
                 Logging.log(newFile.getPath(), Logging.LogLevel.info);
             }
-            Files.write(Paths.get(rootPath, relPath), decoded, StandardOpenOption.APPEND);
+            OutputStream os = new FileOutputStream(newFile);
+            os.write(decoded);
+            os.close();
         }
     }
 }
