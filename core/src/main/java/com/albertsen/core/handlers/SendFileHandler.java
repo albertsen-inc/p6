@@ -21,30 +21,30 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.lang.Exception;
+import java.util.Arrays;
 import java.util.BitSet;
 
 
 public class SendFileHandler {
     public void sendFile(Connection cont, File file, String relativePath) throws Exception {
         if (relativePath.length() > 4096) throw new Exception();
-        Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
-
         int numberOfBits;
         int[] freq;
-        Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
-
+        StringBuilder sb = new StringBuilder();
         Socket socket = cont.getSocket();
         DataOutputStream out = new DataOutputStream(socket.getOutputStream());
         Huffman hf = new Huffman();
         Encryption en = new Encryption();
         int chunkSize = 1024 * 32; // 32kb
-        byte[] buffer = new byte[chunkSize];
-        try (InputStream inputStream = new FileInputStream(file)) {
-            Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
 
-            int bytesRead = 1;
-            while ((bytesRead = inputStream.read(buffer)) > 0) {
-                Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
+        try (InputStream inputStream = new FileInputStream(file)) {
+            int bytesRead = 0;
+            int bufferSize = chunkSize > file.length() - bytesRead ? (int) file.length() -bytesRead: chunkSize;
+            byte[] buffer = new byte[bufferSize];
+            bytesRead = inputStream.read(buffer);
+
+            while (bufferSize >= 1) {
+                Logging.log("buffer size " + bufferSize, Logging.LogLevel.info);
 
                 String compressed = hf.compress(buffer);
                 numberOfBits = compressed.length();
@@ -57,21 +57,37 @@ public class SendFileHandler {
                 GCMParameterSpec gcm = en.getGCM();
                 byte[] IV = gcm.getIV();
                 int tlen = gcm.getTLen();
-                Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
-		out.writeChars("SFSP:1.0");
-                out.writeShort(relativePath.length());
-                out.writeChars(relativePath);
-                out.writeLong(file.length());
-                for (int i : freq) {out.writeInt(i);}
-                out.writeInt(tlen);
-		for (byte v : IV) {out.write(v);}
-                out.writeInt(numberOfBits);
-		for (byte e : encrypted) { out.write(e);}
-                Logging.log(file.getPath() + " " + cont.toString() + " " + relativePath, Logging.LogLevel.info);
 
+                out.writeChars("SFSP:1.0");
+                Logging.log("SFSP:1.0", Logging.LogLevel.info);
+                out.writeShort(relativePath.length());
+                Logging.log("relativePath length "+relativePath.length() +"", Logging.LogLevel.info);
+                out.writeChars(relativePath);
+                Logging.log("relative path " + relativePath, Logging.LogLevel.info);
+                out.writeLong(file.length());
+                Logging.log("file size " + file.length(), Logging.LogLevel.info);
+                for (int i : freq) {out.writeInt(i);}
+                Logging.log("freq " + Arrays.toString(freq), Logging.LogLevel.info);
+                out.writeInt(tlen);
+                Logging.log("tlen " + tlen, Logging.LogLevel.info);
+                out.writeInt(IV.length);
+                Logging.log("IV size " + IV.length, Logging.LogLevel.info);
+                for (byte v : IV) {out.writeByte(v);}
+                Logging.log("IV " + Arrays.toString(IV), Logging.LogLevel.info);
+                out.writeInt(numberOfBits);
+                Logging.log("bits " + numberOfBits,Logging.LogLevel.info);
+                out.writeInt(encrypted.length);
+                Logging.log("bytes "+ encrypted.length, Logging.LogLevel.info);
+                for (byte e : encrypted) { out.writeByte(e);}
+                Logging.log("Encrypted "+Arrays.toString(encrypted), Logging.LogLevel.info);
+                Logging.log("Decrypted "+Arrays.toString(compressedBytes), Logging.LogLevel.info);
+		Logging.log("DecryptedS "+compressed, Logging.LogLevel.info);
+		Logging.log("Decoded "+Arrays.toString(buffer), Logging.LogLevel.info);
                 out.flush();
                 Logging.log("file send", Logging.LogLevel.info);
-
+                bufferSize = chunkSize > file.length() - bytesRead ? (int) file.length() -bytesRead: chunkSize;
+                buffer = new byte[bufferSize];
+                bytesRead = inputStream.read(buffer);
 
             }
         }
@@ -83,53 +99,74 @@ public class SendFileHandler {
         Socket socket = cont.getSocket();
         DataInputStream din = new DataInputStream(socket.getInputStream());
         int pathLength = 1;
+	boolean reading = true;
 
-	//SFSP:1.0
-	boolean tagFound = false;
-	StringBuilder sb = new StringBuilder();
-	while(!tagFound){
-	    sb.append(din.readChar());
-	    if (sb.toString().contains("SFSP:1.0")) tagFound = true;
-	}
-        while ((pathLength = din.readShort()) != 0) {
+        //SFSP:1.0
+        boolean tagFound = false;
+        StringBuilder sb = new StringBuilder();
+
+        
+        while (reading) {
+	    while(!tagFound){
+		sb.append(din.readChar());
+		if (sb.toString().contains("SFSP:1.0")) tagFound = true;
+	    }
+	    Logging.log("tag "+ sb.toString(), Logging.LogLevel.info);
+        sb.setLength(0);
+	    pathLength = din.readShort();
+            Logging.log("relativePathLenght "+ pathLength, Logging.LogLevel.info);
             char[] relativePath = new char[pathLength];
-	    for (int i = 0; i < pathLength; i++){relativePath[i] = din.readChar();}
+            for (int i = 0; i < pathLength; i++){relativePath[i] = din.readChar();}
+            Logging.log("relativePath "+ new String(relativePath), Logging.LogLevel.info);
             long fileSize = din.readLong();
+            Logging.log("file size "+fileSize, Logging.LogLevel.info);
             byte[] byteArr = new byte[256*4];
             din.readFully(byteArr);
             int[] freq = new int[byteArr.length / 4];
             for (int i = 0; i < freq.length; i++) {
                 freq[i] = ((byteArr[i * 4] & 0xFF) << 24) | ((byteArr[i * 4 + 1] & 0xFF) << 16) | ((byteArr[i * 4 + 2] & 0xFF) << 8) | (byteArr[i * 4 + 3] & 0xFF);
             }
+            Logging.log("freq "+ Arrays.toString(freq), Logging.LogLevel.info);
             int tlen = din.readInt();
-            System.out.println(tlen);
-            byte[] IV = new byte[tlen];
-            din.readFully(IV);
+            Logging.log("tlen "+ tlen, Logging.LogLevel.info);
+            int IVLength = din.readInt();
+            Logging.log("IVLength "+ IVLength, Logging.LogLevel.info);
+            byte[] IV = new byte[IVLength];
+	    //for (int i = 0; i < IVLength; i++){IV[i] = din.readByte();}
+	    din.readFully(IV);
+            Logging.log("IV "+ Arrays.toString(IV), Logging.LogLevel.info);
             int numberOfBits = din.readInt();
-            int numberOfBytes = ((numberOfBits % 8) != 0) ? (numberOfBits + (8 - (numberOfBits % 8))) / 8 : numberOfBits / 8;
-            Logging.log("bits"+ numberOfBits, Logging.LogLevel.info);
+            int numberOfBytes = din.readInt();
+            Logging.log("bits "+ numberOfBits, Logging.LogLevel.info);
             byte[] encrypted = new byte[numberOfBytes];
+            Logging.log("bytes "+ numberOfBytes, Logging.LogLevel.info);
             din.readFully(encrypted);
+            Logging.log("encrypted "+ Arrays.toString(encrypted), Logging.LogLevel.info);
             GCMParameterSpec gcm2 = new GCMParameterSpec(tlen, IV);
             Encryption en = new Encryption(gcm2);
             Huffman hf = new Huffman();
             byte[] decrypted = en.decryptBytes(encrypted, cont.getKey());
-	        BitSet bits = BitSet.valueOf(decrypted);
-	        String decryptedS = hf.BitSetToString(bits, numberOfBits);
+            Logging.log("decrypted "+ Arrays.toString(decrypted), Logging.LogLevel.info);
+            
+            BitSet bits = BitSet.valueOf(decrypted);          
+	    String decryptedS = hf.BitSetToString(bits, numberOfBits);
+	    Logging.log("decryptedS "+ decryptedS, Logging.LogLevel.info);
 
+	    byte[] decoded = hf.expand(decryptedS.getBytes(), freq);
+	    Logging.log("Decoded "+Arrays.toString(decoded), Logging.LogLevel.info);
+             String relPath = new String(relativePath);
+             File newFile = new File(Paths.get(rootPath,relPath).toUri());
+             if(!newFile.exists()){
+                 newFile.getParentFile().mkdirs();
+                 newFile.createNewFile();
+                 Logging.log(newFile.getPath(), Logging.LogLevel.info);
+             }
+             OutputStream os = new FileOutputStream(newFile);
 
-	    
-            byte[] decoded = hf.expand(decryptedS.getBytes(), freq);
-            String relPath = new String(relativePath);
-            File newFile = new File(Paths.get(rootPath,relPath).toUri());
-            if(!newFile.exists()){
-		    newFile.getParentFile().mkdirs();
-                newFile.createNewFile();
-                Logging.log(newFile.getPath(), Logging.LogLevel.info);
-            }
-            OutputStream os = new FileOutputStream(newFile);
-            os.write(decoded);
-            os.close();
+             os.write(decoded);
+             os.close();
+            
+	    tagFound = false;
         }
     }
 }

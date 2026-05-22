@@ -236,7 +236,7 @@ public class Huffman {
 	    tmp.add(Compressed[i]);
             for (int j = 0; j < leaves.size(); j++){
 		byte[] tmpByte = new byte[tmp.size()];
-		for (int k = 0; i < tmp.size(); k ++)
+		for (int k = 0; k < tmp.size(); k ++)
 		    {
 			tmpByte[k] = tmp.get(k).byteValue();
 		    }
