@@ -16,6 +16,7 @@ import java.util.Arrays;
 
 public class Authenticate {
     private KeyPair KeyPair;
+    private final ConnectionStateHandler stateHandler;
 
     public interface FingerprintCallback {
 
@@ -24,11 +25,18 @@ public class Authenticate {
 
     private FingerprintCallback callback;
 
-    public Authenticate() {
-        //this.callback = callback;
+    public Authenticate(ConnectionStateHandler stateHandler) {
+        this.stateHandler = stateHandler;
     }
-    public byte[] generateKey() throws Exception {
 
+    // Default constructor for cases where state handler isn't provided (e.g. old tests)
+    // but we should aim to use the one with stateHandler
+    public Authenticate() {
+        this.stateHandler = null;
+    }
+
+    public byte[] generateKey() throws Exception {
+        Logging.log("Authenticate.generateKey: generating EC key pair", Logging.LogLevel.info);
         KeyPairGenerator Kpg = KeyPairGenerator.getInstance("EC");
 
         ECGenParameterSpec ECSpec = new ECGenParameterSpec("secp256r1");
@@ -50,9 +58,7 @@ public class Authenticate {
             sb.append(String.format("%02X", b));
         }
 
-        System.out.println(
-                "fingerprint: " + sb
-        );
+        Logging.log("Authenticate.generateKey: fingerprint: " + sb.toString(), Logging.LogLevel.info);
 
         return PublicKeyEncoded;
     }
@@ -69,9 +75,7 @@ public class Authenticate {
             sb.append(String.format("%02X", b));
         }
 
-        System.out.println(
-                "fingerprint from other: " + sb
-        );
+        Logging.log("Authenticate.recivedKeysFingerprint: fingerprint from other: " + sb.toString(), Logging.LogLevel.info);
 
         return sb.toString();
     }
@@ -92,6 +96,11 @@ public class Authenticate {
 
 
     public boolean checkFingerprint(byte[] peerPublicKeyEncoded) throws Exception {
+        if (stateHandler == null) {
+            Logging.log("Authenticate.checkFingerprint: No stateHandler provided, failing fingerprint check", Logging.LogLevel.error);
+            return false;
+        }
+
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
 
         byte[] ownPublicKeyEncoded = KeyPair.getPublic().getEncoded();
@@ -102,28 +111,29 @@ public class Authenticate {
         String peerFingerprint = formatFingerprint(peerHash);
 
         String displayString = "Mine: " + ownFingerprint + "\nPeer: " + peerFingerprint;
-        ConnectionStateHandler.setFingerprint(displayString);
+        stateHandler.setFingerprint(displayString);
 
-        Logging.log("Waiting for user to verify fingerprints:\n" + displayString, Logging.LogLevel.info);
+        Logging.log("Authenticate.checkFingerprint: Waiting for user to verify fingerprints:\n" + displayString, Logging.LogLevel.info);
 
-        ConnectionStateHandler.notifyVerificationRequired(displayString);
+        stateHandler.notifyVerificationRequired(displayString);
 
-        synchronized (ConnectionStateHandler.popupLock) {
-            ConnectionStateHandler.setPopupState(Pending);
-            while (ConnectionStateHandler.getPopupState() == Pending) {
+        synchronized (stateHandler.popupLock) {
+            stateHandler.setPopupState(Pending);
+            while (stateHandler.getPopupState() == Pending) {
                 try {
-                    ConnectionStateHandler.popupLock.wait();
+                    stateHandler.popupLock.wait();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    Logging.log("Authenticate.checkFingerprint: Interrupted while waiting for user input", Logging.LogLevel.error);
                     return false;
                 }
             }
 
-            if (ConnectionStateHandler.getPopupState() == ACCEPT) {
-                Logging.log("User accepted connection", Logging.LogLevel.info);
+            if (stateHandler.getPopupState() == ACCEPT) {
+                Logging.log("Authenticate.checkFingerprint: User accepted connection", Logging.LogLevel.info);
                 return true;
             } else {
-                Logging.log("User denied connection", Logging.LogLevel.error);
+                Logging.log("Authenticate.checkFingerprint: User denied connection", Logging.LogLevel.error);
                 return false;
             }
         }
@@ -140,6 +150,7 @@ public class Authenticate {
 
 
     public byte[] generateSharedSecret(PublicKey publicKey)throws Exception{
+        Logging.log("Authenticate.generateSharedSecret: generating shared secret (ECDH)", Logging.LogLevel.info);
         KeyAgreement KeyAgree =
                 KeyAgreement.getInstance("ECDH");
 
@@ -168,12 +179,7 @@ public class Authenticate {
                 new SecretKeySpec(aesKeyBytes, "AES");
 
 
-        System.out.println("AES key generated successfully!");
-        System.out.println(
-                "AES key length: " +
-                        (aesKey.getEncoded().length * 8) +
-                        " bits"
-        );
+        Logging.log("Authenticate.makeAESKey: AES key generated successfully (256 bits)", Logging.LogLevel.info);
 
         return aesKey;
 

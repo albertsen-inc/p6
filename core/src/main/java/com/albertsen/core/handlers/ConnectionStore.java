@@ -8,18 +8,15 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class ConnectionStore {
-    private static final Map<Peer,Connection> connectionToPeer =
+    private final Map<Peer,Connection> connectionToPeer =
             new ConcurrentHashMap<>();
     public ConnectionStore(){
 
     }
     public void addConnection(Connection connection){
-        System.out.println(connection.getPeer().getName());
-        System.out.println(connection.getPeer().getAddress());
-        System.out.println(connection.getPeer().getID());
-        System.out.println(connection.getKey());
-        System.out.println(connection.getSocket().isConnected());
-       connectionToPeer.put(connection.getPeer(),connection);
+        Peer peer = connection.getPeer();
+        Logging.log("Adding connection for peer: " + peer.getName() + " (" + peer.getAddress() + ")", Logging.LogLevel.info);
+        connectionToPeer.put(peer, connection);
     }
     public Connection getConnection(Peer peer){
         return connectionToPeer.get(peer);

@@ -26,10 +26,8 @@ public class ConnectScreenView extends ScrollView {
     private TextView availableDevicesTitle;
 
     private Runnable onBackClick;
-    private Runnable onScanClick;
     private Runnable onStartListenerClick;
     private Runnable JoinServerClick;
-    private Runnable StartServerClick;
     private Runnable BroadcastClick;
 
     private OnDeviceConnectListener onDeviceConnectListener;
@@ -77,7 +75,7 @@ public class ConnectScreenView extends ScrollView {
         backButton.setBackgroundColor(Color.parseColor("#202225"));
         backButton.setPadding(dp(12), dp(12), dp(12), dp(12));
         backButton.setScaleType(ImageButton.ScaleType.CENTER_INSIDE);
-        
+
         LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         backParams.setMargins(0, 0, dp(16), 0);
         backButton.setLayoutParams(backParams);
@@ -113,11 +111,8 @@ public class ConnectScreenView extends ScrollView {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(16), dp(16), dp(16));
 
-        content.addView(createScanButton());
         content.addView(createStartListenerButton());
         content.addView(createBroadcastButton());
-        content.addView(createStartServerButton());
-        content.addView(createJoinServerButton());
         content.addView(createAvailableDevicesCard());
 
         return content;
@@ -150,12 +145,6 @@ public class ConnectScreenView extends ScrollView {
         return button;
     }
 
-    private Button createScanButton() {
-        return createButtonTemplate(context.getString(R.string.scan_button_text), R.drawable.ic_search, () -> {
-            if (onScanClick != null) onScanClick.run();
-        });
-    }
-
     private Button createStartListenerButton() {
         return createButtonTemplate("Start Listener", R.drawable.ic_search, () -> {
             if (onStartListenerClick != null) onStartListenerClick.run();
@@ -165,18 +154,6 @@ public class ConnectScreenView extends ScrollView {
     private Button createBroadcastButton() {
         return createButtonTemplate("Broadcast Discovery", R.drawable.ic_add, () -> {
             if (BroadcastClick != null) BroadcastClick.run();
-        });
-    }
-
-    private Button createStartServerButton() {
-        return createButtonTemplate("Start Server", R.drawable.ic_add, () -> {
-            if (StartServerClick != null) StartServerClick.run();
-        });
-    }
-
-    private Button createJoinServerButton() {
-        return createButtonTemplate("Join Server", R.drawable.ic_search, () -> {
-            if (JoinServerClick != null) JoinServerClick.run();
         });
     }
 
@@ -228,8 +205,8 @@ public class ConnectScreenView extends ScrollView {
             });
             availableDevicesContainer.addView(card);
             updateAvailableDevicesTitle();
-            }
         }
+    }
 
 
     private boolean isAlreadyAvailable(Peer newPeer) {
@@ -247,23 +224,11 @@ public class ConnectScreenView extends ScrollView {
         this.onBackClick = onBackClick;
     }
 
-    public void setOnScanClick(Runnable onScanClick) {
-        this.onScanClick = onScanClick;
-    }
-
-    public void setOnStartListenerClick(Runnable onStartListenerClick){ 
+    public void setOnStartListenerClick(Runnable onStartListenerClick) {
         this.onStartListenerClick = onStartListenerClick;
     }
-    
-    public void setJoinServerClick(Runnable JoinServerClick){ 
-        this.JoinServerClick = JoinServerClick;
-    }
-    
-    public void setStartServerClick(Runnable StartServerClick){ 
-        this.StartServerClick = StartServerClick;
-    }
-    
-    public void setBroadcastClick(Runnable BroadcastClick){ 
+
+    public void setBroadcastClick(Runnable BroadcastClick) {
         this.BroadcastClick = BroadcastClick;
     }
 

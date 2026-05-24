@@ -5,6 +5,7 @@ import android.os.Bundle;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.albertsen.core.dataObjs.Connection;
@@ -22,13 +23,22 @@ import com.albertsen.project6.ui.PopupConnectionUI;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final int CONNECTION_SYNC_ATTEMPTS = 50;
+    private static final long CONNECTION_SYNC_INTERVAL_MS = 100;
 
     private OurMain ourMain;
 
     private MainScreenView mainScreenView;
     private ConnectScreenView connectScreenView;
+
+    private final Set<UUID> activeListeners = Collections.synchronizedSet(new HashSet<>());
 
     private final ArrayList<Uri> selectedFiles = new ArrayList<>();
 
@@ -49,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
 
         super.onCreate(savedInstanceState);
+        Logging.log("MainActivity.onCreate called", Logging.LogLevel.info);
 
         ourMain = new OurMain();
         ourMain.startConnectionServer();
@@ -58,32 +69,22 @@ public class MainActivity extends AppCompatActivity {
                 PopupConnectionUI.showConnectionPopup(this, fingerprints, new PopupConnectionUI.OnActionListener() {
                     @Override
                     public void onAccept() {
-                        ConnectionStateHandler.resolvePopup(State.ACCEPT);
-                        mainScreenView.clearDevices();
-                        for (Peer peer : ourMain.getPeers()) {
-                            Connection cont = ourMain.getConnection(peer);
-                            if (cont != null) mainScreenView.addDevice(peer);
-                        }
+                        ourMain.getConnectionStateHandler().resolvePopup(State.ACCEPT);
+                        showMainScreen();
+                        waitForStoredConnections();
 
                     }
 
                     @Override
                     public void onDenied() {
-                        ConnectionStateHandler.resolvePopup(State.DENIED);
-                        mainScreenView.clearDevices();
-                        for (Peer peer : ourMain.getPeers()) {
-                            Connection cont = ourMain.getConnection(peer);
-                            if (cont != null) mainScreenView.addDevice(peer);
-
-                        }
+                        ourMain.getConnectionStateHandler().resolvePopup(State.DENIED);
+                        syncStoredConnectionsToMainScreen();
                     }
                 });
             });
         });
-        Logging.log("--------------------------------------------------------", Logging.LogLevel.info);
         File startFolder = FileSetupHelper.createStartFolder();
-        File slutFolder =  FileSetupHelper.createSlutFolder();
-        Logging.log("--------------------------------------------------------", Logging.LogLevel.info);
+        File slutFolder = FileSetupHelper.createSlutFolder();
 
         FileSetupHelper.createTestFiles(startFolder);
 
@@ -102,10 +103,9 @@ public class MainActivity extends AppCompatActivity {
                             initConnectScreen();
 
                             setContentView(mainScreenView);
+                            syncStoredConnectionsToMainScreen();
 
-                            Logging.log("own profile: " + profile.getName() + "\n" + profile.getID() + "\n" + profile.getAddress(),
-
-                                    Logging.LogLevel.info);
+                            Logging.log("Profile initialized: " + profile.getName(), Logging.LogLevel.info);
                         });
                     }
 
@@ -122,7 +122,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-
+        Logging.log("MainActivity.onDestroy called", Logging.LogLevel.info);
         super.onDestroy();
 
         ourMain.stopConnectionServer();
@@ -133,13 +133,18 @@ public class MainActivity extends AppCompatActivity {
         mainScreenView = new MainScreenView(this);
 
         mainScreenView.setOnFindDevicesClick(() -> {
+            Logging.log("MainActivity: Find Devices button clicked", Logging.LogLevel.info);
             setContentView(connectScreenView);
         });
 
-        mainScreenView.setOnOpenFileManagerClick(this::openAndroidFilePicker);
+        mainScreenView.setOnOpenFileManagerClick(() -> {
+            Logging.log("MainActivity: Open File Manager button clicked", Logging.LogLevel.info);
+            this.openAndroidFilePicker();
+        });
 
         mainScreenView.setOnSendFilesClick(() -> {
-            for(Peer p: ourMain.getPeers()){
+            Logging.log("MainActivity: Send Files button clicked", Logging.LogLevel.info);
+            for (Peer p : ourMain.getPeers()) {
                 if (ourMain.getConnection(p) == null) continue;
                 ourMain.sendFiles(ourMain.getFolder(), ourMain.getConnection(p), FileSetupHelper.getPath());
             }
@@ -151,40 +156,104 @@ public class MainActivity extends AppCompatActivity {
         connectScreenView = new ConnectScreenView(this);
 
         connectScreenView.setOnBackClick(() -> {
+            Logging.log("MainActivity: ConnectScreen Back button clicked", Logging.LogLevel.info);
             setContentView(mainScreenView);
         });
 
-        connectScreenView.setOnScanClick(() -> {
+        Thread updateThread = getThread();
+        updateThread.start();
 
-            connectScreenView.addAvailableDevice(ourMain.getPeers());
+        connectScreenView.setBroadcastClick(() -> {
+            Logging.log("MainActivity: ConnectScreen Broadcast button clicked", Logging.LogLevel.info);
+            ourMain.sendBroadcast();
         });
 
-        connectScreenView.setBroadcastClick(ourMain::sendBroadcast);
 
+        connectScreenView.setOnStartListenerClick(() -> {
+            Logging.log("MainActivity: ConnectScreen Start Listener button clicked", Logging.LogLevel.info);
+            ourMain.startListningForBroadCast();
+        });
 
-        connectScreenView.setStartServerClick(()->{
-            for (Peer peer: ourMain.getPeers()){
-                if(ourMain.getConnection(peer) != null){
-                    ourMain.recciveFile(ourMain.getConnection(peer),FileSetupHelper.getSlutPath());
+        connectScreenView.setOnDeviceConnectListener(peer -> {
+            Logging.log("MainActivity: Device connect listener triggered for peer: " + (peer != null ? peer.getName() : "null"), Logging.LogLevel.info);
+            if (peer == null) return;
+
+            ourMain.joinConnection(peer);
+            showMainScreen();
+            waitForStoredConnections();
+        });
+    }
+
+    @NonNull
+    private Thread getThread() {
+        Thread updateThread = new Thread(() -> {
+            while (!Thread.currentThread().isInterrupted()) {
+                runOnUiThread(() -> {
+                    if (connectScreenView != null) {
+                        connectScreenView.addAvailableDevice(ourMain.getPeers());
+                    }
+                });
+                try {
+                    Thread.sleep(2000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
                 }
             }
         });
-
-        connectScreenView.setOnStartListenerClick(ourMain::startListningForBroadCast);
-
-        connectScreenView.setOnDeviceConnectListener(peer -> {
-
-            ourMain.joinConnection(peer);
-
-            runOnUiThread(() -> {
-                mainScreenView.addDevice(peer);
-                setContentView(mainScreenView);
-            });
-        });
+        updateThread.setName("PeerUpdateThread");
+        return updateThread;
     }
 
     private void openAndroidFilePicker() {
 
         filePickerLauncher.launch(new String[]{"*/*"});
+    }
+
+    private void showMainScreen() {
+        runOnUiThread(() -> {
+            if (mainScreenView != null) {
+                setContentView(mainScreenView);
+            }
+        });
+    }
+
+    private void waitForStoredConnections() {
+        Thread connectionSyncThread = new Thread(() -> {
+            try {
+                for (int i = 0; i < CONNECTION_SYNC_ATTEMPTS; i++) {
+                    syncStoredConnectionsToMainScreen();
+                    Thread.sleep(CONNECTION_SYNC_INTERVAL_MS);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        connectionSyncThread.setName("ConnectionStoreSyncThread");
+        connectionSyncThread.start();
+    }
+
+    private void syncStoredConnectionsToMainScreen() {
+        for (Peer peer : ourMain.getPeers()) {
+            Connection connection = ourMain.getConnection(peer);
+            if (connection == null) continue;
+
+            Peer connectedPeer = peer;
+            Connection storedConnection = connection;
+
+            startFileListenerIfNeeded(connectedPeer, storedConnection);
+            runOnUiThread(() -> {
+                if (mainScreenView != null) {
+                    mainScreenView.addDevice(connectedPeer);
+                }
+            });
+        }
+    }
+
+    private void startFileListenerIfNeeded(Peer peer, Connection connection) {
+        if (activeListeners.add(peer.getID())) {
+            Logging.log("MainActivity: Automatically starting file listener for peer: " + peer.getName(), Logging.LogLevel.info);
+            ourMain.recciveFile(connection, FileSetupHelper.getSlutPath());
+        }
     }
 }

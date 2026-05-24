@@ -5,7 +5,6 @@ import com.albertsen.core.dataObjs.Peer;
 
 import com.albertsen.core.utilFunctions.ConnectionStateHandler;
 import com.albertsen.core.utilFunctions.Logging;
-import com.albertsen.core.utilFunctions.State.*;
 
 import java.io.IOException;
 
@@ -13,47 +12,63 @@ import java.util.ArrayList;
 
 public class ConnectionHandler {
 
-    private PeerHandler peerHandler;
-    private ConnectionStore connectionStore;
+    private final PeerHandler peerHandler;
+    private final ConnectionStore connectionStore;
+    private final ConnectionStateHandler stateHandler;
 
-    private static boolean serverStarted = false;
+    private boolean serverStarted = false;
 
-    private TCPHandler tcpHandler;
+    private final TCPHandler tcpHandler;
+    private final int port;
 
     public ConnectionHandler(){
-        peerHandler = new PeerHandler();
-        connectionStore = new ConnectionStore();
-        tcpHandler = new TCPHandler(peerHandler,connectionStore);
+        this(10000);
     }
 
-
+    public ConnectionHandler(int port) {
+        this.port = port;
+        Logging.log("ConnectionHandler initialized on port: " + port, Logging.LogLevel.info);
+        peerHandler = new PeerHandler();
+        connectionStore = new ConnectionStore();
+        stateHandler = new ConnectionStateHandler();
+        tcpHandler = new TCPHandler(peerHandler, connectionStore, stateHandler, port);
+    }
 
     public void peerinit(String userName, PeerHandler.InitCallback callback){
+        Logging.log("peerinit called for user: " + userName, Logging.LogLevel.info);
         peerHandler.init(userName, callback);
     }
 
     public void setAuthenticationListener(ConnectionStateHandler.AuthenticationListener listener) {
-        ConnectionStateHandler.setAuthenticationListener(listener);
+        Logging.log("ConnectionHandler: setting authentication listener", Logging.LogLevel.info);
+        stateHandler.setAuthenticationListener(listener);
     }
 
     public ArrayList<Peer> getPeers(){
         return peerHandler.getPeers();
     }
 
+    public void addPeer(Peer peer) {
+        Logging.log("ConnectionHandler: adding peer manually: " + (peer != null ? peer.getName() : "null"), Logging.LogLevel.info);
+        peerHandler.addPeer(peer);
+    }
+
     public void broadCastMsg(){
+        Logging.log("broadCastMsg called", Logging.LogLevel.info);
         try {
             peerHandler.broadcastMsg();
         } catch (IOException e) {
-            System.out.println("broadcast msg failed in connectionhandler function");
+            Logging.log("broadcast msg failed in connectionhandler", Logging.LogLevel.error);
             throw new RuntimeException(e);
         }
     }
 
     public void startListnerForBroadcast(){
+        Logging.log("startListnerForBroadcast called", Logging.LogLevel.info);
         try {
             peerHandler.startListner();
         } catch (IOException e) {
-            System.out.println("broadcast msg failed in connectionhandler function");
+            Logging.log("startListnerForBroadcast failed in connectionhandler", Logging.LogLevel.error);
             throw new RuntimeException(e);
         }
     }
@@ -63,9 +78,9 @@ public class ConnectionHandler {
     }
 
     public synchronized void startTcpServer() {
-
+        Logging.log("startTcpServer called on port " + port, Logging.LogLevel.info);
         if (serverStarted) {
-            System.out.println("Server already running - ignoring start");
+            Logging.log("Server already running on port " + port + " - ignoring start", Logging.LogLevel.info);
             return;
         }
 
@@ -75,19 +90,24 @@ public class ConnectionHandler {
     }
 
     public synchronized void stopTcpServer() {
-
+        Logging.log("stopTcpServer called on port " + port, Logging.LogLevel.info);
         tcpHandler.stopTCPServer();
 
         serverStarted = false;
     }
 
     public void joinTcpServer(Peer peer){
+        Logging.log("joinTcpServer called for peer: " + (peer != null ? peer.getName() : "null"), Logging.LogLevel.info);
         try{
             tcpHandler.joinTCPServer(peer);
         } catch (Exception e) {
-            Logging.log("Failed to join TCP server", Logging.LogLevel.error);
+            Logging.log("Failed to join TCP server: " + e.getMessage(), Logging.LogLevel.error);
             throw new RuntimeException(e);
         }
+    }
+
+    public ConnectionStateHandler getStateHandler() {
+        return stateHandler;
     }
 
 }

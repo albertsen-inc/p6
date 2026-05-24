@@ -23,8 +23,12 @@ public class OurMain {
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
     public OurMain() {
+        this(10000);
+    }
 
-        connectionHandler = new ConnectionHandler();
+    public OurMain(int port) {
+        Logging.log("OurMain initialized on port: " + port, Logging.LogLevel.info);
+        connectionHandler = new ConnectionHandler(port);
         fileHandler = new FileHandler();
     }
 
@@ -37,23 +41,33 @@ public class OurMain {
 
 
     public ArrayList<Peer> getPeers() {
-        return connectionHandler.getPeers();
+        ArrayList<Peer> peers = connectionHandler.getPeers();
+        return peers;
+    }
+
+    public void addPeer(Peer peer) {
+        Logging.log("addPeer called for peer: " + (peer != null ? peer.getName() : "null"), Logging.LogLevel.info);
+        connectionHandler.addPeer(peer);
     }
 
     public Folder getFolder(UUID id) {
+        Logging.log("getFolder(UUID) called for id: " + id, Logging.LogLevel.info);
         return fileHandler.getFolder(id);
     }
     public Folder getFolder(){
+        Logging.log("getFolder() called", Logging.LogLevel.info);
         return fileHandler.getFolder();
     }
 
     public ArrayList<Folder> getFolders() {
-        return fileHandler.getFolders();
+        ArrayList<Folder> folders = fileHandler.getFolders();
+        Logging.log("getFolders called, returning " + folders.size() + " folders", Logging.LogLevel.info);
+        return folders;
     }
 
 
     public void startConnectionServer() {
-
+        Logging.log("startConnectionServer called", Logging.LogLevel.info);
         executor.execute(() -> {
 
             try {
@@ -72,7 +86,7 @@ public class OurMain {
     }
 
     public void stopConnectionServer() {
-
+        Logging.log("stopConnectionServer called", Logging.LogLevel.info);
         executor.execute(() -> {
 
             try {
@@ -89,19 +103,20 @@ public class OurMain {
 
     public void peerInit(String userName,
                          PeerHandler.InitCallback callback) {
-
+        Logging.log("peerInit called for user: " + userName, Logging.LogLevel.info);
         executor.execute(() ->
                 connectionHandler.peerinit(userName, callback)
         );
     }
 
     public void setAuthenticationListener(ConnectionStateHandler.AuthenticationListener listener) {
+        Logging.log("setAuthenticationListener called", Logging.LogLevel.info);
         connectionHandler.setAuthenticationListener(listener);
     }
 
 
     public void joinConnection(Peer peer) {
-
+        Logging.log("joinConnection called for peer: " + (peer != null ? peer.getName() : "null"), Logging.LogLevel.info);
         executor.execute(() -> {
 
             try {
@@ -119,6 +134,7 @@ public class OurMain {
 
     public void startListningForBroadCast(
     ) {
+        Logging.log("startListningForBroadCast called", Logging.LogLevel.info);
         executor.execute(() -> {
             try {
                 connectionHandler.startListnerForBroadcast();
@@ -129,7 +145,7 @@ public class OurMain {
     }
 
     public void sendBroadcast() {
-
+        Logging.log("sendBroadcast called", Logging.LogLevel.info);
         executor.execute(() -> {
 
             try {
@@ -145,7 +161,7 @@ public class OurMain {
     }
 
     public void addFolder(Folder folder) {
-
+        Logging.log("addFolder called for folder: " + (folder != null ? folder.getName() : "null"), Logging.LogLevel.info);
         executor.execute(() -> {
 
             try {
@@ -161,6 +177,7 @@ public class OurMain {
     }
 
     public void sendFiles(Folder folder, Connection connection, String root) {
+        Logging.log("sendFiles called for folder: " + (folder != null ? folder.getName() : "null"), Logging.LogLevel.info);
         executor.execute(() -> {
 
             SendFileHandler sendFileHandler = new SendFileHandler();
@@ -179,6 +196,7 @@ public class OurMain {
     }
 
     public void recciveFile(Connection connection, String rootPath) {
+        Logging.log("recciveFile called for rootPath: " + rootPath, Logging.LogLevel.info);
         executor.execute(() -> {
 
             SendFileHandler sendFileHandler = new SendFileHandler();
@@ -186,10 +204,14 @@ public class OurMain {
             try {
                 sendFileHandler.receiveFile(connection, rootPath);
             } catch (Exception e) {
-                throw new RuntimeException(e);
+                Logging.log("Background file listener stopped: " + e.getMessage(), Logging.LogLevel.info);
             }
 
         });
+    }
+
+    public ConnectionStateHandler getConnectionStateHandler() {
+        return connectionHandler.getStateHandler();
     }
 
 }

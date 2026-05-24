@@ -12,6 +12,7 @@ import static com.albertsen.core.utilFunctions.TCP.startServer;
 import com.albertsen.core.authentication.Authenticate;
 import com.albertsen.core.dataObjs.Connection;
 import com.albertsen.core.dataObjs.Peer;
+import com.albertsen.core.utilFunctions.ConnectionStateHandler;
 import com.albertsen.core.utilFunctions.Logging;
 
 import java.net.ServerSocket;
@@ -23,37 +24,43 @@ import javax.crypto.SecretKey;
 
 public class TCPHandler {
 
-    private static final int PORT = 10000;
+    private final int port;
 
-    private static ServerSocket server;
-    private static boolean running = false;
+    private ServerSocket server;
+    private boolean running = false;
 
     private final PeerHandler peerHandler;
     private final ConnectionStore connectionStore;
+    private final ConnectionStateHandler stateHandler;
 
-    public TCPHandler(PeerHandler peerHandler,ConnectionStore connectionStore) {
+    public TCPHandler(PeerHandler peerHandler, ConnectionStore connectionStore, ConnectionStateHandler stateHandler, int port) {
         this.connectionStore = connectionStore;
         this.peerHandler = peerHandler;
+        this.stateHandler = stateHandler;
+        this.port = port;
+        Logging.log("TCPHandler initialized on port: " + port, Logging.LogLevel.info);
     }
 
     public void startTCPServer() {
+        Logging.log("TCPHandler.startTCPServer called on port: " + port, Logging.LogLevel.info);
         try {
-            server = startServer(PORT);
+            server = startServer(port);
             if (server == null) {
-                System.out.println("Failed to start server");
+                Logging.log("Failed to start TCP server on port: " + port, Logging.LogLevel.error);
                 return;
             }
             running = true;
             Thread listenerThread = new Thread(this::listener);
             listenerThread.start();
-            System.out.println("TCP Server listening...");
+            Logging.log("TCP Server listening on port " + port, Logging.LogLevel.info);
         } catch (Exception e) {
+            Logging.log("Exception in startTCPServer: " + e.getMessage(), Logging.LogLevel.error);
             e.printStackTrace();
         }
     }
 
     public synchronized void stopTCPServer() {
-
+        Logging.log("TCPHandler.stopTCPServer called for port: " + port, Logging.LogLevel.info);
         running = false;
 
         try {
@@ -65,40 +72,44 @@ public class TCPHandler {
 
             }
 
-            System.out.println("Server stopped");
+            Logging.log("TCP Server on port " + port + " stopped", Logging.LogLevel.info);
 
         } catch (Exception e) {
-
+            Logging.log("Exception in stopTCPServer: " + e.getMessage(), Logging.LogLevel.error);
             e.printStackTrace();
 
         }
     }
 
     private void listener() {
+        Logging.log("TCP listener thread started for port: " + port, Logging.LogLevel.info);
         while (running) {
             try {
                 Socket client = server.accept();
+                Logging.log("TCP listener on port " + port + " accepted connection from " + findIP(client), Logging.LogLevel.info);
                 new Thread(() -> authenticationProtocolFromServer(client)).start();
             } catch (Exception e) {
                 if (running) {
+                    Logging.log("Exception in TCP listener on port " + port + ": " + e.getMessage(), Logging.LogLevel.error);
                     e.printStackTrace();
                 }
             }
         }
+        Logging.log("TCP listener thread on port " + port + " stopped", Logging.LogLevel.info);
     }
 
     public void joinTCPServer(Peer peer) {
-
+        Logging.log("TCPHandler.joinTCPServer called for peer: " + (peer != null ? peer.getName() : "null") + " at " + (peer != null ? peer.getAddress() : "null") + ":" + (peer != null ? peer.getPort() : "null"), Logging.LogLevel.info);
         Thread joinThread = new Thread(() -> {
 
             try {
 
                 Socket socket =
-                        connectAsClient(peer.getAddress(), PORT);
+                        connectAsClient(peer.getAddress(), peer.getPort());
 
                 if (socket == null) {
 
-                    System.out.println("Connection failed");
+                    Logging.log("Connection to " + peer.getAddress() + ":" + peer.getPort() + " failed", Logging.LogLevel.error);
 
                     return;
                 }
@@ -106,7 +117,7 @@ public class TCPHandler {
                 authenticationProtocolFromClient(socket);
 
             } catch (Exception e) {
-
+                Logging.log("Exception in joinTCPServer thread: " + e.getMessage(), Logging.LogLevel.error);
                 e.printStackTrace();
 
             }
@@ -118,10 +129,11 @@ public class TCPHandler {
 
 
     public void authenticationProtocolFromServer(Socket socket) {
-
+        String remoteIP = findIP(socket);
+        Logging.log("Starting authentication protocol (server-side) on port " + port + " for " + remoteIP, Logging.LogLevel.info);
         try {
 
-            Authenticate authenticate = new Authenticate();
+            Authenticate authenticate = new Authenticate(stateHandler);
 
             byte[] generatedKey = authenticate.generateKey();
 
@@ -134,8 +146,19 @@ public class TCPHandler {
 
             if (!authenticate.checkFingerprint(peerKey)) {
 
-                System.out.println("Fingerprint check failed");
+                Logging.log("Fingerprint check failed (Server side) on port " + port + " for " + remoteIP, Logging.LogLevel.error);
+                sendBytes(socket, new byte[]{0}); // Send failure
+                closeClient(socket);
+                return;
+            }
+            
+            Logging.log("Fingerprint check passed (Server side), sending success byte", Logging.LogLevel.info);
+            sendBytes(socket, new byte[]{1}); // Send success
 
+            Logging.log("Waiting for client confirmation byte", Logging.LogLevel.info);
+            byte[] clientResponse = receiveBytes(socket);
+            if (clientResponse[0] != 1) {
+                Logging.log("Client denied connection or error occurred", Logging.LogLevel.error);
                 closeClient(socket);
                 return;
             }
@@ -149,17 +172,16 @@ public class TCPHandler {
 
             connectionStore.addConnection(
                     new Connection(
-                            peerHandler.getPeer(findIP(socket)),
+                            peerHandler.getPeer(remoteIP),
                             aesKey,
                             socket
                     )
             );
 
-            System.out.println("Authenticated client: "
-                    + findIP(socket));
+            Logging.log("Authenticated client: " + remoteIP + " on server port " + port, Logging.LogLevel.info);
         } catch (Exception e) {
 
-            Logging.log("failed in authenticationProtocolFromServerFirst", Logging.LogLevel.error);
+            Logging.log("failed in authenticationProtocolFromServer on port " + port + ": " + e.getMessage(), Logging.LogLevel.error);
             e.printStackTrace();
 
             closeClient(socket);
@@ -168,10 +190,11 @@ public class TCPHandler {
 
 
     public void authenticationProtocolFromClient(Socket socket) {
-
+        String remoteIP = findIP(socket);
+        Logging.log("Starting authentication protocol (client-side) from port " + port + " to " + remoteIP, Logging.LogLevel.info);
         try {
 
-            Authenticate authenticate = new Authenticate();
+            Authenticate authenticate = new Authenticate(stateHandler);
 
 
             byte[] generatedKey = authenticate.generateKey();
@@ -186,12 +209,22 @@ public class TCPHandler {
 
             if (!authenticate.checkFingerprint(peerKey)) {
 
-                System.out.println("Fingerprint failed");
-
+                Logging.log("Fingerprint check failed (Client side) at " + remoteIP + " (client port " + port + ")", Logging.LogLevel.error);
+                sendBytes(socket, new byte[]{0}); // Send failure
                 closeClient(socket);
-
                 return;
             }
+            
+            Logging.log("Fingerprint check passed (Client side), waiting for server status byte", Logging.LogLevel.info);
+            byte[] serverResponse = receiveBytes(socket);
+            if (serverResponse[0] != 1) {
+                Logging.log("Server denied connection or error occurred", Logging.LogLevel.error);
+                closeClient(socket);
+                return;
+            }
+
+            Logging.log("Server status OK, sending client confirmation byte", Logging.LogLevel.info);
+            sendBytes(socket, new byte[]{1}); // Send success
 
             PublicKey publicKey = authenticate.reciveKey(peerKey);
 
@@ -205,16 +238,16 @@ public class TCPHandler {
 
             connectionStore.addConnection(
                     new Connection(
-                            peerHandler.getPeer(findIP(socket)),
+                            peerHandler.getPeer(remoteIP),
                             aesKey,
                             socket
                     )
             );
 
-            System.out.println("Connected and authenticated");
+            Logging.log("Connected and authenticated with server at " + remoteIP + " (client port " + port + ")", Logging.LogLevel.info);
 
         } catch (Exception e) {
-
+            Logging.log("Exception in authenticationProtocolFromClient on port " + port + ": " + e.getMessage(), Logging.LogLevel.error);
             e.printStackTrace();
 
             closeClient(socket);

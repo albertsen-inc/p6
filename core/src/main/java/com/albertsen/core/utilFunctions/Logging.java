@@ -4,11 +4,13 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class Logging {
 
     private static String path = System.getProperty("user.dir");
     private static String fileName = "logs.log";
+    private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
 
     public static enum LogLevel {
         info, debug, warn, error
@@ -18,27 +20,18 @@ public class Logging {
         String newMsg = format(message, level);
         System.out.println(newMsg);
         File logFile = new File(path, fileName);
-        if(logFile.canWrite()){
-            try(FileWriter fw = new FileWriter(logFile)){
-                fw.write(newMsg + System.lineSeparator());
-            }catch (IOException e){
-                //Todo better error handling
-                System.out.println(e);
-            }
+        try(FileWriter fw = new FileWriter(logFile, true)){
+            fw.write(newMsg + System.lineSeparator());
+        }catch (IOException e){
+            // Silent fail for logging errors
         }
     }
 
 
     private static String format(String message, LogLevel level){
-        String now = LocalDateTime.now().toString();
-        switch (level){
-            case info: return "[ INFO ] " + "[" + now + "] " + message;
-            case debug: return "[ DEBUG ] " + "[" + now + "] " + message;
-            case warn: return "[ WARN ] " + "[" + now + "] " + message;
-            default: return "[ ERROR ] " + "[" + now + "] " + message;
-        }
+        String now = LocalDateTime.now().format(formatter);
+        String levelStr = String.format("%-7s", level.name().toUpperCase());
+        return "[" + now + "] " + "[" + levelStr + "] " + message;
     }
-
-
 
 }

@@ -27,7 +27,11 @@ import java.util.BitSet;
 
 public class SendFileHandler {
     public void sendFile(Connection cont, File file, String relativePath) throws Exception {
-        if (relativePath.length() > 4096) throw new Exception();
+        Logging.log("SendFileHandler.sendFile started for: " + relativePath, Logging.LogLevel.info);
+        if (relativePath.length() > 4096) {
+            Logging.log("Relative path too long: " + relativePath.length(), Logging.LogLevel.error);
+            throw new Exception();
+        }
         int numberOfBits;
         int[] freq;
         StringBuilder sb = new StringBuilder();
@@ -95,7 +99,7 @@ public class SendFileHandler {
 
 
     public void receiveFile(Connection cont, String rootPath) throws IOException {
-
+        Logging.log("SendFileHandler.receiveFile started, rootPath: " + rootPath, Logging.LogLevel.info);
         Socket socket = cont.getSocket();
         DataInputStream din = new DataInputStream(socket.getInputStream());
         int pathLength = 1;
@@ -165,6 +169,7 @@ public class SendFileHandler {
 
              os.write(decoded);
              os.close();
+             Logging.log("File received and saved: " + newFile.getPath(), Logging.LogLevel.info);
             
 	    tagFound = false;
         }

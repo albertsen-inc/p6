@@ -10,24 +10,32 @@ public class FileHandler {
     private ArrayList<Folder> folders;
 
     public FileHandler() {
+        Logging.log("FileHandler initialized", Logging.LogLevel.info);
         folders = new ArrayList<>();
 
     }
 
     public void addFolder(Folder folder) {
+        if (folder == null) return;
+        Logging.log("Adding folder: " + folder.getName(), Logging.LogLevel.info);
         folders.add(folder);
     }
 
     public void removeFolder(Folder folder) {
+        if (folder == null) return;
+        Logging.log("Removing folder: " + folder.getName(), Logging.LogLevel.info);
         folders.remove(folder);
     }
 
     public void updateFolder(Folder folder) {
+        if (folder == null) return;
+        Logging.log("Updating folder: " + folder.getName(), Logging.LogLevel.info);
         folder.updateFiles();
 
     }
 
     public void updateAllFolder() {
+        Logging.log("Updating all " + folders.size() + " folders", Logging.LogLevel.info);
         for(Folder f : folders){
             updateFolder(f);
         }

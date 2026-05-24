@@ -8,47 +8,53 @@ public class ConnectionStateHandler {
         void onVerificationRequired(String fingerprints);
     }
 
-    private static AuthenticationListener listener;
-    private static State popupState = State.Pending;
-    private static String fingerprint;
+    private AuthenticationListener listener;
+    private State popupState = State.Pending;
+    private String fingerprint;
 
-    public static AtomicBoolean connectionOnGoing = new AtomicBoolean(false);
+    public final AtomicBoolean connectionOnGoing = new AtomicBoolean(false);
 
-    public static boolean closeListner = false;
+    public boolean closeListner = false;
 
-    public static final Object popupLock = new Object();
+    public final Object popupLock = new Object();
 
-    public static void setAuthenticationListener(AuthenticationListener authListener) {
-        listener = authListener;
+    public void setAuthenticationListener(AuthenticationListener authListener) {
+        Logging.log("ConnectionStateHandler: setting authentication listener", Logging.LogLevel.info);
+        this.listener = authListener;
     }
 
-    public static void notifyVerificationRequired(String fingerprints) {
+    public void notifyVerificationRequired(String fingerprints) {
+        Logging.log("ConnectionStateHandler: notifying verification required: " + fingerprints, Logging.LogLevel.info);
         if (listener != null) {
             listener.onVerificationRequired(fingerprints);
+        } else {
+            Logging.log("ConnectionStateHandler: No listener set, cannot notify verification", Logging.LogLevel.warn);
         }
     }
 
-    public static void resolvePopup(State state) {
+    public void resolvePopup(State state) {
+        Logging.log("ConnectionStateHandler: resolving popup with state: " + state, Logging.LogLevel.info);
         synchronized (popupLock) {
             popupState = state;
             popupLock.notifyAll();
         }
     }
 
-    public static State getPopupState() {
+    public State getPopupState() {
         return popupState;
     }
 
-    public static void setPopupState(State popupState) {
-        ConnectionStateHandler.popupState = popupState;
+    public void setPopupState(State popupState) {
+        Logging.log("ConnectionStateHandler: setting popup state to: " + popupState, Logging.LogLevel.info);
+        this.popupState = popupState;
     }
 
 
-    public static String getFingerprint() {
+    public String getFingerprint() {
         return fingerprint;
     }
 
-    public static void setFingerprint(String fingerprint) {
-        ConnectionStateHandler.fingerprint = fingerprint;
+    public void setFingerprint(String fingerprint) {
+        this.fingerprint = fingerprint;
     }
 }
