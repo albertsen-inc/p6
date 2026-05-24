@@ -23,15 +23,12 @@ import java.nio.file.StandardOpenOption;
 import java.lang.Exception;
 import java.util.Arrays;
 import java.util.BitSet;
-
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 public class SendFileHandler {
     public void sendFile(Connection cont, File file, String relativePath) throws Exception {
-        Logging.log("SendFileHandler.sendFile started for: " + relativePath, Logging.LogLevel.info);
-        if (relativePath.length() > 4096) {
-            Logging.log("Relative path too long: " + relativePath.length(), Logging.LogLevel.error);
-            throw new Exception();
-        }
+        if (relativePath.length() > 4096) throw new Exception();
         int numberOfBits;
         int[] freq;
         StringBuilder sb = new StringBuilder();
@@ -85,8 +82,8 @@ public class SendFileHandler {
                 for (byte e : encrypted) { out.writeByte(e);}
                 Logging.log("Encrypted "+Arrays.toString(encrypted), Logging.LogLevel.info);
                 Logging.log("Decrypted "+Arrays.toString(compressedBytes), Logging.LogLevel.info);
-		Logging.log("DecryptedS "+compressed, Logging.LogLevel.info);
-		Logging.log("Decoded "+Arrays.toString(buffer), Logging.LogLevel.info);
+                Logging.log("DecryptedS "+compressed, Logging.LogLevel.info);
+                Logging.log("Decoded "+Arrays.toString(buffer), Logging.LogLevel.info);
                 out.flush();
                 Logging.log("file send", Logging.LogLevel.info);
                 bufferSize = chunkSize > file.length() - bytesRead ? (int) file.length() -bytesRead: chunkSize;
@@ -99,11 +96,12 @@ public class SendFileHandler {
 
 
     public void receiveFile(Connection cont, String rootPath) throws IOException {
-        Logging.log("SendFileHandler.receiveFile started, rootPath: " + rootPath, Logging.LogLevel.info);
+
         Socket socket = cont.getSocket();
         DataInputStream din = new DataInputStream(socket.getInputStream());
         int pathLength = 1;
-	boolean reading = true;
+        boolean reading = true;
+        Instant lastPacketRead = Instant.now();
 
         //SFSP:1.0
         boolean tagFound = false;
@@ -111,13 +109,16 @@ public class SendFileHandler {
 
         
         while (reading) {
-	    while(!tagFound){
-		sb.append(din.readChar());
-		if (sb.toString().contains("SFSP:1.0")) tagFound = true;
-	    }
-	    Logging.log("tag "+ sb.toString(), Logging.LogLevel.info);
+            while(!tagFound){
+                sb.append(din.readChar());
+                if (sb.toString().contains("SFSP:1.0")) {
+                    tagFound = true;
+                    lastPacketRead = Instant.now();
+                }
+            }
+            Logging.log("tag "+ sb.toString(), Logging.LogLevel.info);
         sb.setLength(0);
-	    pathLength = din.readShort();
+            pathLength = din.readShort();
             Logging.log("relativePathLenght "+ pathLength, Logging.LogLevel.info);
             char[] relativePath = new char[pathLength];
             for (int i = 0; i < pathLength; i++){relativePath[i] = din.readChar();}
@@ -136,8 +137,8 @@ public class SendFileHandler {
             int IVLength = din.readInt();
             Logging.log("IVLength "+ IVLength, Logging.LogLevel.info);
             byte[] IV = new byte[IVLength];
-	    //for (int i = 0; i < IVLength; i++){IV[i] = din.readByte();}
-	    din.readFully(IV);
+            //for (int i = 0; i < IVLength; i++){IV[i] = din.readByte();}
+            din.readFully(IV);
             Logging.log("IV "+ Arrays.toString(IV), Logging.LogLevel.info);
             int numberOfBits = din.readInt();
             int numberOfBytes = din.readInt();
@@ -153,11 +154,11 @@ public class SendFileHandler {
             Logging.log("decrypted "+ Arrays.toString(decrypted), Logging.LogLevel.info);
             
             BitSet bits = BitSet.valueOf(decrypted);          
-	    String decryptedS = hf.BitSetToString(bits, numberOfBits);
-	    Logging.log("decryptedS "+ decryptedS, Logging.LogLevel.info);
+            String decryptedS = hf.BitSetToString(bits, numberOfBits);
+            Logging.log("decryptedS "+ decryptedS, Logging.LogLevel.info);
 
-	    byte[] decoded = hf.expand(decryptedS.getBytes(), freq);
-	    Logging.log("Decoded "+Arrays.toString(decoded), Logging.LogLevel.info);
+            byte[] decoded = hf.expand(decryptedS.getBytes(), freq);
+            Logging.log("Decoded "+Arrays.toString(decoded), Logging.LogLevel.info);
              String relPath = new String(relativePath);
              File newFile = new File(Paths.get(rootPath,relPath).toUri());
              if(!newFile.exists()){
@@ -169,9 +170,9 @@ public class SendFileHandler {
 
              os.write(decoded);
              os.close();
-             Logging.log("File received and saved: " + newFile.getPath(), Logging.LogLevel.info);
             
-	    tagFound = false;
+            tagFound = false;
+            if (Instant.now().isAfter(lastPacketRead.plus(5, ChronoUnit.MINUTES))) reading=false;
         }
     }
 }
