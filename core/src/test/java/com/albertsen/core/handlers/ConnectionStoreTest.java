@@ -24,9 +24,6 @@ public class ConnectionStoreTest {
     @Test
     public void testAddAndGetConnection() {
         Peer peer = new Peer("127.0.0.1", "TestPeer");
-        // Mock socket is hard without a library like Mockito, but we can pass null if it's not used in basic retrieval
-        // Actually, addConnection calls getSocket().isConnected()
-        // So we might need a real but unconnected socket
         Socket socket = new Socket();
         Connection connection = new Connection(peer, secretKey, socket);
         
