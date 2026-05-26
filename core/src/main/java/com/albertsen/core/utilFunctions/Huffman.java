@@ -1,4 +1,4 @@
-/*
+package com.albertsen.core.utilFunctions;/*
   based on huffman.java from https://algs4.cs.princeton.edu/code/edu/princeton/cs/algs4/Huffman.java.html
   modified to fit this project's needs
   using strings and bitsets instead of stdin and stdout
@@ -7,11 +7,12 @@
 import java.util.BitSet;
 import java.util.PriorityQueue;
 import java.util.ArrayList;
+import java.util.List;
 
 
 public class Huffman {
     private static final int R = 256;
-    private Huffman() { }
+    public Huffman() { }
 
     public static void main(String[] args)
     {
@@ -63,7 +64,15 @@ public class Huffman {
 	}
 	return freq;
     }
-
+    
+    public static int[] generateFreq(byte[] bytes)
+    {
+        int[] freq = new int[R];
+        for (int i = 0; i < bytes.length; i++){
+            freq[bytes[i]]++;
+	}
+	return freq;
+    }
 
     private static ArrayList<Node> getLeafNodes(Node root){
 	if (root.isLeaf()){
@@ -98,6 +107,27 @@ public class Huffman {
 	return binaryString;
     }
 
+    public static String compress(byte[] bytes) {
+	byte[] input = bytes;
+        int[] freq = generateFreq(input);
+        Node root = buildTrie(freq);
+        String[] st = new String[R];
+        buildCode(st, root, "");
+        writeTrie(root);
+	StringBuilder binary = new StringBuilder();
+        for (int i = 0; i < input.length; i++) {
+	    ArrayList<Node> leaves = getLeafNodes(root);
+	    for (int x = 0; x < leaves.size(); x++){
+		if (leaves.get(x).ch == input[i])
+		    binary.append(leaves.get(x).code);
+		}
+	}
+        
+	
+	String binaryString = binary.toString();
+	return binaryString;
+    }
+    
     public static BitSet stringToBitSet(String str)
     {
 	BitSet bitSet = new BitSet(str.length());
@@ -107,6 +137,30 @@ public class Huffman {
 	    }
 	}
 	return bitSet;
+    }
+
+    public static String BitSetToString(BitSet bits)
+    {
+	StringBuilder sb = new StringBuilder();
+	for (int i = 0; i < bits.size(); i++) {
+	    if (bits.get(i)) {
+	        sb.append("1");
+	    }
+	    else sb.append("0");
+	}
+	return sb.toString();
+    }
+
+    public static String BitSetToString(BitSet bits, int maxLength)
+    {
+	StringBuilder sb = new StringBuilder();
+	for (int i = 0; i < bits.size() && i < maxLength; i++) {
+	    if (bits.get(i)) {
+	        sb.append("1");
+	    }
+	    else sb.append("0");
+	}
+	return sb.toString();
     }
     
     private static Node buildTrie(int[] freq) {
@@ -169,6 +223,41 @@ public class Huffman {
 	return expanded.toString();
     }
 
+       public static byte[] expand(byte[] Compressed, int[] freq) {
+	List<Byte> expanded = new ArrayList<Byte>();
+	List<Byte> tmp = new ArrayList<Byte>();
+        Node root = buildTrie(freq);
+	String[] st = new String[R];
+	buildCode(st, root, "");
+        int length = Compressed.length;
+	//char[] chars = Compressed.toCharArray();
+	ArrayList<Node> leaves = getLeafNodes(root);
+        for (int i = 0; i < length; i++) {
+	    tmp.add(Compressed[i]);
+            for (int j = 0; j < leaves.size(); j++){
+		byte[] tmpByte = new byte[tmp.size()];
+		for (int k = 0; k < tmp.size(); k ++)
+		    {
+			tmpByte[k] = tmp.get(k).byteValue();
+		    }
+		String str = new String(tmpByte);
+		if(leaves.get(j).code.equals(str)){
+		    tmp.clear();
+		    char c = leaves.get(j).ch;
+		    byte b = (byte) c;
+		    expanded.add(b);
+		    break;
+		}
+	    }
+        }
+	byte[] expandedBytes = new byte[expanded.size()];
+	for (int i = 0; i < expanded.size(); i ++)
+	    {
+		expandedBytes[i] = expanded.get(i).byteValue();
+	    }
+
+	return expandedBytes;
+    }
 
     // private static Node readTrie() {
     //     boolean isLeaf = BinaryStdIn.readBoolean();

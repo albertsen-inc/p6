@@ -11,6 +11,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.albertsen.core.dataObjs.Peer;
+import com.albertsen.core.run.OurMain;
+import com.albertsen.core.utilFunctions.Logging;
 import com.albertsen.project6.R;
 
 import java.util.ArrayList;
@@ -24,7 +26,10 @@ public class ConnectScreenView extends ScrollView {
     private TextView availableDevicesTitle;
 
     private Runnable onBackClick;
-    private Runnable onScanClick;
+    private Runnable onStartListenerClick;
+    private Runnable JoinServerClick;
+    private Runnable BroadcastClick;
+
     private OnDeviceConnectListener onDeviceConnectListener;
 
     private final ArrayList<Peer> availableDevices = new ArrayList<>();
@@ -70,7 +75,7 @@ public class ConnectScreenView extends ScrollView {
         backButton.setBackgroundColor(Color.parseColor("#202225"));
         backButton.setPadding(dp(12), dp(12), dp(12), dp(12));
         backButton.setScaleType(ImageButton.ScaleType.CENTER_INSIDE);
-        
+
         LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         backParams.setMargins(0, 0, dp(16), 0);
         backButton.setLayoutParams(backParams);
@@ -106,21 +111,22 @@ public class ConnectScreenView extends ScrollView {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(16), dp(16), dp(16));
 
-        content.addView(createScanButton());
+        content.addView(createStartListenerButton());
+        content.addView(createBroadcastButton());
         content.addView(createAvailableDevicesCard());
 
         return content;
     }
 
-    private Button createScanButton() {
+    private Button createButtonTemplate(String text, int iconResId, Runnable onClick) {
         Button button = new Button(context);
-        button.setText(R.string.scan_button_text);
+        button.setText(text);
         button.setTextSize(18);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setTextColor(Color.WHITE);
         button.setAllCaps(false);
         button.setBackgroundColor(Color.parseColor("#191B1D"));
-        button.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0);
+        button.setCompoundDrawablesWithIntrinsicBounds(iconResId, 0, 0, 0);
         button.setCompoundDrawablePadding(dp(12));
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -131,13 +137,26 @@ public class ConnectScreenView extends ScrollView {
         button.setLayoutParams(params);
 
         button.setOnClickListener(v -> {
-            if (onScanClick != null) {
-                onScanClick.run();
+            if (onClick != null) {
+                onClick.run();
             }
         });
 
         return button;
     }
+
+    private Button createStartListenerButton() {
+        return createButtonTemplate("Start Listener", R.drawable.ic_search, () -> {
+            if (onStartListenerClick != null) onStartListenerClick.run();
+        });
+    }
+
+    private Button createBroadcastButton() {
+        return createButtonTemplate("Broadcast Discovery", R.drawable.ic_add, () -> {
+            if (BroadcastClick != null) BroadcastClick.run();
+        });
+    }
+
 
     private LinearLayout createAvailableDevicesCard() {
         LinearLayout card = new LinearLayout(context);
@@ -174,18 +193,21 @@ public class ConnectScreenView extends ScrollView {
         return card;
     }
 
-    public void addAvailableDevice(Peer peer) {
-        if (isAlreadyAvailable(peer)) return;
-        
-        availableDevices.add(peer);
-        AvailableDeviceCardView card = new AvailableDeviceCardView(context, peer, () -> {
-            if (onDeviceConnectListener != null) {
-                onDeviceConnectListener.onConnect(peer);
-            }
-        });
-        availableDevicesContainer.addView(card);
-        updateAvailableDevicesTitle();
+    public void addAvailableDevice(ArrayList<Peer> peers) {
+        for (Peer peer : peers) {
+            if (isAlreadyAvailable(peer)) return;
+
+            availableDevices.add(peer);
+            AvailableDeviceCardView card = new AvailableDeviceCardView(context, peer, () -> {
+                if (onDeviceConnectListener != null) {
+                    onDeviceConnectListener.onConnect(peer);
+                }
+            });
+            availableDevicesContainer.addView(card);
+            updateAvailableDevicesTitle();
+        }
     }
+
 
     private boolean isAlreadyAvailable(Peer newPeer) {
         for (Peer p : availableDevices) {
@@ -202,8 +224,12 @@ public class ConnectScreenView extends ScrollView {
         this.onBackClick = onBackClick;
     }
 
-    public void setOnScanClick(Runnable onScanClick) {
-        this.onScanClick = onScanClick;
+    public void setOnStartListenerClick(Runnable onStartListenerClick) {
+        this.onStartListenerClick = onStartListenerClick;
+    }
+
+    public void setBroadcastClick(Runnable BroadcastClick) {
+        this.BroadcastClick = BroadcastClick;
     }
 
     public void setOnDeviceConnectListener(OnDeviceConnectListener listener) {

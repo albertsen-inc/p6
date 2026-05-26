@@ -224,6 +224,11 @@ public class MainScreenView extends ScrollView {
         redrawDeviceCards();
         updateConnectedDevicesTitle();
     }
+    public void clearDevices() {
+        connectedDevices.clear();
+        redrawDeviceCards();
+        updateConnectedDevicesTitle();
+    }
 
     private void redrawDeviceCards() {
         connectedDevicesContainer.removeAllViews();

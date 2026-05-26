@@ -19,6 +19,7 @@ public class Folder {
     private LocalDateTime version;
 
     public Folder(String Name, String Path) {
+        Logging.log("Folder created: " + Name + " at " + Path, Logging.LogLevel.info);
         this.Name = Name;
         this.Path = Path;
         files = new ConcurrentHashMap<>();
@@ -28,6 +29,7 @@ public class Folder {
     }
 
     public void updateFiles(){
+        Logging.log("Folder.updateFiles called for: " + Name, Logging.LogLevel.info);
         files.clear();
         scanFiles(Path);
         version = LocalDateTime.ofInstant(Instant.ofEpochMilli(new File(Path).lastModified()),
@@ -35,6 +37,7 @@ public class Folder {
     }
 
     private void scanFiles(String path){
+        Logging.log("Folder.scanFiles scanning: " + path, Logging.LogLevel.info);
         File directory = new File(path);
 
         String [] directoryContents = directory.list();

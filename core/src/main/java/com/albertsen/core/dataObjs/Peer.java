@@ -6,7 +6,7 @@ public class Peer {
     private String Address;
     private String Name;
     private UUID ID;
-    private String Key;
+    private int port = 10000;
 
     public Peer(String Address, String Name) {
         this.Address = Address;
@@ -14,12 +14,9 @@ public class Peer {
         this.ID = UUID.randomUUID();
     }
 
-    public void setKey(String key){
-        this.Key = key;
-    }
-
-    public String getKey(){
-        return Key;
+    public Peer(String Address, String Name, int port) {
+        this(Address, Name);
+        this.port = port;
     }
 
     public String getAddress() {
@@ -42,4 +39,11 @@ public class Peer {
         return ID;
     }
 
+    public int getPort() {
+        return port;
+    }
+
+    public void setPort(int port) {
+        this.port = port;
+    }
 }
