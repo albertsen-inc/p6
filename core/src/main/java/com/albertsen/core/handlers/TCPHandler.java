@@ -41,7 +41,7 @@ public class TCPHandler {
         Logging.log("TCPHandler initialized on port: " + port, Logging.LogLevel.info);
     }
 
-    public void startTCPServer() {
+    public synchronized void startTCPServer() {
         Logging.log("TCPHandler.startTCPServer called on port: " + port, Logging.LogLevel.info);
         try {
             server = startServer(port);
@@ -49,6 +49,7 @@ public class TCPHandler {
                 Logging.log("Failed to start TCP server on port: " + port, Logging.LogLevel.error);
                 return;
             }
+            server.setReceiveBufferSize(131072);
             running = true;
             Thread listenerThread = new Thread(this::listener);
             listenerThread.start();
@@ -85,9 +86,13 @@ public class TCPHandler {
         Logging.log("TCP listener thread started for port: " + port, Logging.LogLevel.info);
         while (running) {
             try {
+                int bufferSize = 131072;
                 Socket client = server.accept();
+                client.setSendBufferSize(bufferSize);
                 Logging.log("TCP listener on port " + port + " accepted connection from " + findIP(client), Logging.LogLevel.info);
-                new Thread(() -> authenticationProtocolFromServer(client)).start();
+                Thread clientThread = new Thread(() -> authenticationProtocolFromServer(client));
+                clientThread.setDaemon(true);
+                clientThread.start();
             } catch (Exception e) {
                 if (running) {
                     Logging.log("Exception in TCP listener on port " + port + ": " + e.getMessage(), Logging.LogLevel.error);
